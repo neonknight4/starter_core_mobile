@@ -1,0 +1,128 @@
+# starter_core_mobile — Claude Instructions
+
+## Project
+
+Flutter mobile app (Android + iOS) for **starter-core** Jakarta EE backend.
+Backend lives at `/home/mihailo-jankovic/NetBeansProjects/starter-core`.
+
+## Commands
+
+```bash
+flutter pub get          # install deps
+flutter analyze          # static analysis (must be clean before commit)
+flutter run              # run on connected device/emulator
+flutter build apk        # Android release
+flutter build ios        # iOS release
+```
+
+## Tech Stack
+
+- Flutter 3.x, Dart >=3.0.0
+- `google_fonts` — Inter (body) + JetBrainsMono (labels/mono)
+- `dio` — HTTP client with Bearer token interceptor
+- `shared_preferences` — JWT token + role + onboarding state
+
+## Project Structure
+
+```
+lib/
+  main.dart                        ← StatefulWidget root, login/logout state
+  theme/
+    app_theme.dart                 ← AppColors, AppTheme (admin dark / user lighter)
+    app_tokens.dart                ← AppSpacing, AppRadius, AppType, AppShadow
+  widgets/
+    role_colors.dart               ← RoleColors, RoleColorsProvider (InheritedWidget)
+    common.dart                    ← StatCard, ListRow, SurfaceCard, EmptyState...
+  services/
+    auth_service.dart              ← Singleton: token/role/onboarded (SharedPreferences)
+    api_service.dart               ← Singleton: Dio client, all API calls
+  models/
+    user.dart                      ← User model with fromJson/toJson
+  screens/
+    index_screen.dart              ← Landing
+    onboarding_screen.dart         ← 3-step onboarding
+    login_screen.dart              ← Login form
+    complete_profile_screen.dart   ← Force password change on first login
+    shell_screen.dart              ← Bottom nav shell (IndexedStack)
+    admin/
+      users_screen.dart            ← Users list + stats + search + FAB
+      edit_user_screen.dart        ← Create/edit user
+      audit_log_screen.dart        ← Audit log with pagination
+    user/
+      home_screen.dart             ← Home with hero card + quick actions
+    shared/
+      profile_screen.dart          ← Profile view
+      profile_edit_screen.dart     ← Edit profile + change password
+      access_denied_screen.dart    ← 403 screen
+```
+
+## Design Rules
+
+**Never hardcode colors, spacing, or radius.** Always use tokens:
+```dart
+color: RoleColorsProvider.of(context).accent   // ✓
+color: const Color(0xFF8B7FE8)                 // ✗
+
+padding: EdgeInsets.all(AppSpacing.lg)         // ✓
+padding: EdgeInsets.all(16)                    // ✗
+```
+
+Two roles — admin (dark, indigo accent) and user (slightly lighter, teal accent).
+All colors accessed via `RoleColorsProvider.of(context)` (InheritedWidget from shell).
+`AppType.monoLabel` and `AppType.monoTiny` are getters (GoogleFonts — not const).
+
+## API — Backend
+
+Base URL: `lib/services/api_service.dart` → `_baseUrl = 'http://localhost:8080/api'`
+
+**Response format (all endpoints):**
+```json
+{ "ok": true,  "data": { ... } }
+{ "ok": false, "error": "message" }
+```
+
+**Auth:** Bearer token in `Authorization: Bearer <token>` header (set by Dio interceptor).
+**Refresh token:** `POST /api/auth/refresh` with `{ "refreshToken": "..." }`.
+
+### Endpoint map
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| POST | `/api/auth/login` | Login → `{ token, refreshToken, role, mustChangePassword, user }` |
+| DELETE | `/api/auth/logout` | Logout (revoke token) |
+| POST | `/api/auth/refresh` | Refresh access token |
+| GET | `/api/me` | Current user profile |
+| PUT | `/api/me/fullname` | Update name: `{ fullName }` |
+| PUT | `/api/me/email` | Update email: `{ email }` |
+| PUT | `/api/me/password` | Change password: `{ currentPassword, newPassword }` |
+| POST | `/api/me/avatar` | Upload avatar (multipart, max 2MB) |
+| DELETE | `/api/me/avatar` | Delete avatar |
+| GET | `/api/avatar/{userId}` | Get avatar image (public) |
+| GET | `/api/admin/dashboard` | Stats: total/active/inactive/admin/pendingOnboarding |
+| GET | `/api/admin/users` | Users list: `?search=&role=&status=&page=&size=` |
+| POST | `/api/admin/users` | Create user: `{ email, password, role, fullName? }` |
+| GET | `/api/admin/users/{id}` | Get user by ID |
+| PUT | `/api/admin/users/{id}` | Update: `{ fullName?, email?, role? }` |
+| POST | `/api/admin/users/{id}/activate` | Activate user |
+| POST | `/api/admin/users/{id}/deactivate` | Deactivate user |
+| POST | `/api/admin/users/{id}/reset-password` | Admin sets new password: `{ newPassword }` |
+| GET | `/api/admin/audit-log` | Audit log: `?page=&size=` (max 100) |
+
+## Navigation Flow
+
+```
+Index → (first time) Onboarding → Login → Shell
+Index → (returning + token valid) → Shell directly
+
+Shell (admin): [Korisnici] [Audit log] [Profil]
+Shell (user):  [Početna] [Profil]
+```
+
+## Known Gaps (see PLAN.md)
+
+- `ApiService` response unwrapping not implemented (needs `data` field extraction)
+- `PUT /api/me` should be 3 separate calls (fullname / email / password)
+- Token refresh not wired up
+- Avatar display not implemented
+- Dashboard stats not used (users screen loads from `/users` not `/dashboard`)
+- Activate/deactivate use status field instead of dedicated endpoints
