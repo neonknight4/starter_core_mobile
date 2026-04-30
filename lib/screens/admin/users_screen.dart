@@ -5,6 +5,7 @@ import '../../widgets/role_colors.dart';
 import '../../widgets/common.dart';
 import '../../models/user.dart';
 import '../../services/api_service.dart';
+import '../../widgets/avatar_widget.dart';
 import 'edit_user_screen.dart';
 
 class UsersScreen extends StatefulWidget {
@@ -250,21 +251,14 @@ class _UserRow extends StatelessWidget {
           ),
         ),
         child: Row(children: [
-          Container(
-            width: 38, height: 38,
-            decoration: BoxDecoration(
-              color: c.bg3,
-              border: Border.all(color: c.borderSubtle),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Center(
-              child: Text(
-                user.initials,
-                style: TextStyle(
-                  fontSize: 12, fontWeight: FontWeight.w600, color: c.textSecondary,
-                ),
-              ),
-            ),
+          UserAvatar(
+            userId: user.id,
+            hasAvatar: user.hasAvatar,
+            initials: user.initials,
+            size: 38,
+            borderRadius: 10,
+            bgColor: c.bg3,
+            textColor: c.textSecondary,
           ),
           const SizedBox(width: 12),
           Expanded(

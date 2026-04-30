@@ -2,23 +2,58 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/role_colors.dart';
+import '../../widgets/avatar_widget.dart';
+import '../../services/api_service.dart';
 import 'profile_edit_screen.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   final VoidCallback onLogout;
   const ProfileScreen({super.key, required this.onLogout});
 
   @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  Map<String, dynamic>? _profile;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final data = await ApiService.instance.getMyProfile();
+      if (mounted) setState(() { _profile = data; _loading = false; });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  String get _fullName  => _profile?['fullName'] as String? ?? '';
+  String get _email     => _profile?['email']    as String? ?? '';
+  int?   get _userId    => _profile?['id']        as int?;
+  bool   get _hasAvatar => _profile?['hasAvatar'] as bool? ?? false;
+  bool   get _isAdmin   => (_profile?['role'] as String? ?? '') == 'admin';
+
+  String get _initials {
+    final parts = _fullName.trim().split(' ').where((s) => s.isNotEmpty).toList();
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) return parts[0][0];
+    return '${parts[0][0]}${parts[parts.length - 1][0]}';
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = RoleColorsProvider.of(context);
-    final role = RoleColorsProvider.roleOf(context);
-    final isAdmin = role == 'admin';
 
     return Scaffold(
       backgroundColor: c.bg0,
       body: SafeArea(
         child: CustomScrollView(slivers: [
-          // Header
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
@@ -32,9 +67,17 @@ class ProfileScreen extends StatelessWidget {
                     ),
                   ),
                   GestureDetector(
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => const ProfileEditScreen(),
-                    )),
+                    onTap: () async {
+                      await Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => ProfileEditScreen(
+                          userId:         _userId,
+                          hasAvatar:      _hasAvatar,
+                          initialFullName: _fullName,
+                          initialEmail:   _email,
+                        ),
+                      ));
+                      _load();
+                    },
                     child: Container(
                       width: 36, height: 36,
                       decoration: BoxDecoration(
@@ -75,33 +118,52 @@ class ProfileScreen extends StatelessWidget {
                     ),
                   ),
                   Column(children: [
-                    Container(
-                      width: 76, height: 76,
-                      decoration: BoxDecoration(
-                        color: c.bg3,
-                        border: Border.all(color: c.borderDefault),
-                        borderRadius: BorderRadius.circular(22),
-                      ),
-                      child: Center(
-                        child: Text(
-                          isAdmin ? 'AD' : 'KO',
-                          style: TextStyle(
-                            fontSize: 24, fontWeight: FontWeight.w600, color: c.textPrimary,
+                    if (_loading)
+                      Container(
+                        width: 76, height: 76,
+                        decoration: BoxDecoration(
+                          color: c.bg3,
+                          borderRadius: BorderRadius.circular(22),
+                        ),
+                      )
+                    else if (_userId != null)
+                      UserAvatar(
+                        userId: _userId!,
+                        hasAvatar: _hasAvatar,
+                        initials: _initials,
+                        size: 76,
+                        borderRadius: 22,
+                        bgColor: c.bg3,
+                        textColor: c.textPrimary,
+                      )
+                    else
+                      Container(
+                        width: 76, height: 76,
+                        decoration: BoxDecoration(
+                          color: c.bg3,
+                          border: Border.all(color: c.borderDefault),
+                          borderRadius: BorderRadius.circular(22),
+                        ),
+                        child: Center(
+                          child: Text(
+                            _initials,
+                            style: TextStyle(
+                              fontSize: 24, fontWeight: FontWeight.w600, color: c.textPrimary,
+                            ),
                           ),
                         ),
                       ),
-                    ),
                     const SizedBox(height: 14),
                     Text(
-                      isAdmin ? 'Administrator' : 'Korisnik',
+                      _loading ? '...' : (_fullName.isNotEmpty ? _fullName : _email),
                       style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      isAdmin ? 'admin@starter.rs' : 'korisnik@example.com',
+                      _loading ? '' : _email,
                       style: TextStyle(fontSize: 13, color: c.textTertiary),
                     ),
-                    if (isAdmin) ...[
+                    if (_isAdmin) ...[
                       const SizedBox(height: 10),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -130,9 +192,8 @@ class ProfileScreen extends StatelessWidget {
           _Section(
             title: 'LIČNI PODACI',
             children: [
-              _Row(label: 'Ime i prezime', value: isAdmin ? 'Administrator' : 'Korisnik'),
-              _Row(label: 'Email', value: isAdmin ? 'admin@...' : 'korisnik@...'),
-              _Row(label: 'Telefon', value: '+381 6X...', last: true),
+              _Row(label: 'Ime i prezime', value: _loading ? '...' : (_fullName.isNotEmpty ? _fullName : '—')),
+              _Row(label: 'Email', value: _loading ? '...' : (_email.isNotEmpty ? _email : '—'), last: true),
             ],
           ),
 
@@ -140,8 +201,7 @@ class ProfileScreen extends StatelessWidget {
           _Section(
             title: 'SIGURNOST',
             children: [
-              _Row(label: 'Lozinka', value: 'Promeni'),
-              _Row(label: 'Dvofaktorska zaštita', value: 'Uključena', last: true),
+              _Row(label: 'Lozinka', value: 'Promeni', last: true),
             ],
           ),
 
@@ -150,14 +210,15 @@ class ProfileScreen extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
               child: OutlinedButton(
-                onPressed: onLogout,
+                onPressed: widget.onLogout,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.danger,
                   side: const BorderSide(color: AppColors.danger, width: 0.5),
                   minimumSize: const Size.fromHeight(48),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                child: const Text('Odjavi se', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                child: const Text('Odjavi se',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
               ),
             ),
           ),

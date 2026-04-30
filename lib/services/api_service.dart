@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'auth_service.dart';
+import '../config.dart';
 
 class ApiException implements Exception {
   final String message;
@@ -14,8 +15,7 @@ class ApiService {
   static final ApiService instance = ApiService._();
   ApiService._();
 
-  static const _baseUrl = 'http://10.0.2.2:8080/api'; // Android emulator → localhost
-  // iOS simulator: use 'http://localhost:8080/api'
+  static const _baseUrl = Config.baseUrl;
 
   late final Dio _dio;
 
@@ -129,6 +129,19 @@ class ApiService {
       'currentPassword': currentPassword,
       'newPassword': newPassword,
     });
+    _unwrap(res);
+  }
+
+  Future<void> uploadAvatar(String filePath) async {
+    final formData = FormData.fromMap({
+      'avatar': await MultipartFile.fromFile(filePath, filename: 'avatar.jpg'),
+    });
+    final res = await _dio.post('/me/avatar', data: formData);
+    _unwrap(res);
+  }
+
+  Future<void> deleteAvatar() async {
+    final res = await _dio.delete('/me/avatar');
     _unwrap(res);
   }
 

@@ -68,7 +68,7 @@ In `ApiService._dio` error interceptor:
 
 ---
 
-## Phase 3 — Avatar
+## Phase 3 — Avatar ✅ DONE
 
 ### 3.1 ApiService — upload avatar
 ```dart
@@ -142,7 +142,7 @@ Currently calls API on every keystroke. Add 400ms debounce.
 
 ---
 
-## Phase 6 — Android & iOS config
+## Phase 6 — Android & iOS config ✅ DONE
 
 ### 6.1 Android — network permissions
 `android/app/src/main/AndroidManifest.xml` — add:

@@ -1,32 +1,84 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/role_colors.dart';
+import '../../widgets/avatar_widget.dart';
 import '../../services/api_service.dart';
 
 class ProfileEditScreen extends StatefulWidget {
-  const ProfileEditScreen({super.key});
+  final int?   userId;
+  final bool   hasAvatar;
+  final String initialFullName;
+  final String initialEmail;
+
+  const ProfileEditScreen({
+    super.key,
+    this.userId,
+    this.hasAvatar      = false,
+    this.initialFullName = '',
+    this.initialEmail    = '',
+  });
 
   @override
   State<ProfileEditScreen> createState() => _ProfileEditScreenState();
 }
 
 class _ProfileEditScreenState extends State<ProfileEditScreen> {
-  final _fullName    = TextEditingController();
-  final _email       = TextEditingController();
+  late final TextEditingController _fullName;
+  late final TextEditingController _email;
   final _currentPass = TextEditingController();
   final _newPass     = TextEditingController();
-  bool _loading = false;
+  bool _loading    = false;
+  bool _uploading  = false;
+  bool _hasAvatar  = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _fullName   = TextEditingController(text: widget.initialFullName);
+    _email      = TextEditingController(text: widget.initialEmail);
+    _hasAvatar  = widget.hasAvatar;
+  }
+
+  Future<void> _pickAndUpload() async {
+    final picker = ImagePicker();
+    final xfile = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+      maxWidth: 512,
+    );
+    if (xfile == null) return;
+    setState(() => _uploading = true);
+    try {
+      await ApiService.instance.uploadAvatar(xfile.path);
+      if (mounted) setState(() { _uploading = false; _hasAvatar = true; });
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() => _uploading = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } on Exception {
+      if (mounted) {
+        setState(() => _uploading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Greška pri otpremanju slike.')),
+        );
+      }
+    }
+  }
 
   Future<void> _save() async {
     setState(() { _loading = true; _error = null; });
     try {
-      if (_fullName.text.trim().isNotEmpty) {
-        await ApiService.instance.updateMyFullName(_fullName.text.trim());
+      final newName  = _fullName.text.trim();
+      final newEmail = _email.text.trim();
+      if (newName.isNotEmpty && newName != widget.initialFullName) {
+        await ApiService.instance.updateMyFullName(newName);
       }
-      if (_email.text.trim().isNotEmpty) {
-        await ApiService.instance.updateMyEmail(_email.text.trim());
+      if (newEmail.isNotEmpty && newEmail != widget.initialEmail) {
+        await ApiService.instance.updateMyEmail(newEmail);
       }
       if (_currentPass.text.isNotEmpty && _newPass.text.isNotEmpty) {
         await ApiService.instance.updateMyPassword(_currentPass.text, _newPass.text);
@@ -50,7 +102,6 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       backgroundColor: c.bg0,
       body: SafeArea(
         child: Column(children: [
-          // Header
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
             child: Row(
@@ -74,7 +125,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             child: ListView(
               padding: const EdgeInsets.only(bottom: 24),
               children: [
-                // Avatar placeholder
+                // Avatar
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                   child: Container(
@@ -85,31 +136,54 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Row(children: [
-                      Container(
-                        width: 72, height: 72,
-                        decoration: BoxDecoration(
-                          color: c.bg3,
-                          border: Border.all(color: c.borderDefault),
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Center(
-                          child: Text(
-                            'KO',
-                            style: TextStyle(
-                              fontSize: 22, fontWeight: FontWeight.w600, color: c.textPrimary,
+                      if (widget.userId != null)
+                        UserAvatar(
+                          key: ValueKey(_hasAvatar),
+                          userId: widget.userId!,
+                          hasAvatar: _hasAvatar,
+                          initials: _initials,
+                          size: 72,
+                          borderRadius: 18,
+                          bgColor: c.bg3,
+                          textColor: c.textPrimary,
+                        )
+                      else
+                        Container(
+                          width: 72, height: 72,
+                          decoration: BoxDecoration(
+                            color: c.bg3,
+                            border: Border.all(color: c.borderDefault),
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Center(
+                            child: Text(
+                              _initials,
+                              style: TextStyle(
+                                fontSize: 22, fontWeight: FontWeight.w600,
+                                color: c.textPrimary,
+                              ),
                             ),
                           ),
                         ),
-                      ),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             OutlinedButton.icon(
-                              onPressed: () {},
-                              icon: const Icon(Icons.upload_outlined, size: 13),
-                              label: const Text('Otpremi sliku', style: TextStyle(fontSize: 12)),
+                              onPressed: _uploading ? null : _pickAndUpload,
+                              icon: _uploading
+                                  ? SizedBox(
+                                      width: 13, height: 13,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 1.5, color: c.textPrimary,
+                                      ),
+                                    )
+                                  : const Icon(Icons.upload_outlined, size: 13),
+                              label: Text(
+                                _uploading ? 'Otpremam...' : 'Otpremi sliku',
+                                style: const TextStyle(fontSize: 12),
+                              ),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: c.textPrimary,
                                 side: BorderSide(color: c.borderDefault),
@@ -121,7 +195,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text('PNG/JPG, do 2 MB',
-                              style: TextStyle(fontSize: 10, color: c.textTertiary, height: 1.4)),
+                              style: TextStyle(
+                                fontSize: 10, color: c.textTertiary, height: 1.4,
+                              )),
                           ],
                         ),
                       ),
@@ -165,7 +241,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                           foregroundColor: c.textPrimary,
                           side: BorderSide(color: c.borderDefault),
                           minimumSize: const Size(0, 46),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                         child: const Text('Otkaži'),
                       ),
@@ -179,12 +257,16 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                           backgroundColor: c.textPrimary,
                           foregroundColor: c.bg0,
                           minimumSize: const Size(0, 46),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                         child: _loading
                             ? SizedBox(
                                 width: 18, height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: c.bg0),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: c.bg0,
+                                ),
                               )
                             : const Text('Sačuvaj'),
                       ),
@@ -197,6 +279,14 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         ]),
       ),
     );
+  }
+
+  String get _initials {
+    final name = _fullName.text.trim();
+    final parts = name.split(' ').where((s) => s.isNotEmpty).toList();
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) return parts[0][0].toUpperCase();
+    return '${parts[0][0]}${parts[parts.length - 1][0]}'.toUpperCase();
   }
 
   Widget _sectionLabel(String label, RoleColors c) {
@@ -223,7 +313,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label,
-          style: TextStyle(fontSize: 12, color: c.textSecondary, fontWeight: FontWeight.w500)),
+          style: TextStyle(
+            fontSize: 12, color: c.textSecondary, fontWeight: FontWeight.w500,
+          )),
         const SizedBox(height: 7),
         TextField(
           controller: ctrl,
