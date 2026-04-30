@@ -1,0 +1,247 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/role_colors.dart';
+import '../../widgets/common.dart';
+import '../../services/api_service.dart';
+
+class AuditLogScreen extends StatefulWidget {
+  const AuditLogScreen({super.key});
+
+  @override
+  State<AuditLogScreen> createState() => _AuditLogScreenState();
+}
+
+class _AuditLogScreenState extends State<AuditLogScreen> {
+  List<Map<String, dynamic>> _rows = [];
+  int _total = 0, _page = 0;
+  bool _loading = true;
+
+  static const _eventLabel = {
+    'LOGIN_SUCCESS':    'login.success',
+    'LOGIN_FAILURE':    'login.failure',
+    'LOGOUT':           'logout',
+    'USER_CREATED':     'user.created',
+    'USER_UPDATED':     'user.updated',
+    'USER_DELETED':     'user.deleted',
+    'USER_ACTIVATED':   'user.activated',
+    'USER_DEACTIVATED': 'user.deactivated',
+    'PASSWORD_RESET':   'password.reset',
+    'AVATAR_UPDATED':   'avatar.updated',
+  };
+
+  Color _eventColor(String event) {
+    if (event.contains('FAILURE') || event.contains('DELETED')) return AppColors.danger;
+    if (event.contains('SUCCESS') || event.contains('ACTIVATED') || event.contains('CREATED')) return AppColors.success;
+    if (event.contains('DEACTIVATED') || event.contains('RESET')) return AppColors.warning;
+    return AppColors.adminTextTertiary;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final data = await ApiService.instance.getAuditLog(page: _page);
+      final rows = (data['content'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      setState(() {
+        _rows  = rows;
+        _total = data['totalElements'] as int? ?? rows.length;
+        _loading = false;
+      });
+    } catch (_) {
+      setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RoleColorsProvider.of(context);
+    final pageSize = 20;
+    final totalPages = (_total / pageSize).ceil();
+
+    return Scaffold(
+      backgroundColor: c.bg0,
+      body: SafeArea(
+        child: CustomScrollView(slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Audit log',
+                    style: TextStyle(
+                      fontSize: 22, fontWeight: FontWeight.w500, letterSpacing: -0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text('Hronološki zapis akcija u sistemu',
+                    style: TextStyle(fontSize: 12, color: c.textTertiary)),
+                ],
+              ),
+            ),
+          ),
+
+          if (_loading)
+            const SliverFillRemaining(child: Center(child: CircularProgressIndicator()))
+          else if (_rows.isEmpty)
+            SliverFillRemaining(
+              child: EmptyState(
+                icon: Icons.history,
+                title: 'Nema zapisa',
+                description: 'Aktivnosti će se pojaviti ovde.',
+              ),
+            )
+          else ...[
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: c.bg1,
+                    border: Border.all(color: c.borderSubtle),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Column(
+                      children: List.generate(_rows.length, (i) {
+                        final r = _rows[i];
+                        final event = r['eventType'] as String? ?? '';
+                        final label = _eventLabel[event] ?? event.toLowerCase();
+                        final color = _eventColor(event);
+                        final ts    = r['timestamp'] as String? ?? '';
+                        final actor = r['actor'] as String? ?? '—';
+                        final target= r['target'] as String? ?? '—';
+                        final ip    = r['ipAddress'] as String? ?? '';
+
+                        return Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                color: i < _rows.length - 1
+                                    ? c.borderSubtle
+                                    : Colors.transparent,
+                              ),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Row(children: [
+                                    Container(
+                                      width: 6, height: 6,
+                                      decoration: BoxDecoration(
+                                        color: color, shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      label,
+                                      style: GoogleFonts.jetBrainsMono(
+                                        fontSize: 11, color: c.textSecondary,
+                                      ),
+                                    ),
+                                  ]),
+                                  Text(
+                                    ts,
+                                    style: GoogleFonts.jetBrainsMono(
+                                      fontSize: 10, color: c.textTertiary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                actor,
+                                style: TextStyle(fontSize: 12, color: c.textPrimary),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Row(children: [
+                                Expanded(
+                                  child: Text(
+                                    '→ $target',
+                                    style: TextStyle(fontSize: 11, color: c.textTertiary),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  ip,
+                                  style: GoogleFonts.jetBrainsMono(
+                                    fontSize: 10, color: c.textTertiary,
+                                  ),
+                                ),
+                              ]),
+                            ],
+                          ),
+                        );
+                      }),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            // Pagination
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '${_page * pageSize + 1}–${(_page * pageSize + _rows.length)} / $_total',
+                      style: TextStyle(fontSize: 11, color: c.textTertiary),
+                    ),
+                    Row(children: [
+                      _pageBtn('‹', _page > 0, () => setState(() { _page--; _load(); }), c),
+                      const SizedBox(width: 4),
+                      _pageBtn('›', _page < totalPages - 1, () => setState(() { _page++; _load(); }), c),
+                    ]),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  Widget _pageBtn(String label, bool enabled, VoidCallback onTap, RoleColors c) {
+    return GestureDetector(
+      onTap: enabled ? onTap : null,
+      child: Container(
+        width: 30, height: 30,
+        decoration: BoxDecoration(
+          color: enabled ? Colors.transparent : Colors.transparent,
+          border: Border.all(color: c.borderSubtle),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Center(
+          child: Text(
+            label,
+            style: GoogleFonts.jetBrainsMono(
+              fontSize: 12,
+              color: enabled ? c.textPrimary : c.textQuaternary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
