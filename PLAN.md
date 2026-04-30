@@ -1,6 +1,6 @@
 # Development Plan — starter_core_mobile
 
-## Phase 1 — API wiring (critical, do first)
+## Phase 1 — API wiring ✅ DONE
 
 ### 1.1 Fix ApiService response format
 Backend wraps all responses in `{ "ok": true, "data": {...} }`.
@@ -52,7 +52,7 @@ Correct: `GET /api/admin/audit-log`
 
 ---
 
-## Phase 2 — Token refresh
+## Phase 2 — Token refresh ✅ DONE (interceptor + AuthService refresh flow wired in Phase 1)
 
 ### 2.1 Add refresh token storage
 `AuthService.saveAuth()` — also save `refreshToken` to SharedPreferences.

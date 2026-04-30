@@ -5,7 +5,12 @@ import '../services/api_service.dart';
 
 class CompleteProfileScreen extends StatefulWidget {
   final VoidCallback onDone;
-  const CompleteProfileScreen({super.key, required this.onDone});
+  final String tempPassword; // current (temporary) password from login
+  const CompleteProfileScreen({
+    super.key,
+    required this.onDone,
+    required this.tempPassword,
+  });
 
   @override
   State<CompleteProfileScreen> createState() => _CompleteProfileScreenState();
@@ -58,8 +63,11 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     }
     setState(() { _loading = true; _error = null; });
     try {
-      await ApiService.instance.changePassword('', _newPass.text);
+      await ApiService.instance.updateMyPassword(widget.tempPassword, _newPass.text);
       if (mounted) widget.onDone();
+    } on ApiException catch (e) {
+      setState(() { _error = e.message; _loading = false; });
+      return;
     } on Exception {
       setState(() {
         _error   = 'Greška pri čuvanju. Pokušaj ponovo.';

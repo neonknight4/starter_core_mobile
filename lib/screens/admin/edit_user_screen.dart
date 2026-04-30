@@ -16,9 +16,9 @@ class EditUserScreen extends StatefulWidget {
 }
 
 class _EditUserScreenState extends State<EditUserScreen> {
-  late final TextEditingController _firstName;
-  late final TextEditingController _lastName;
+  late final TextEditingController _fullName;
   late final TextEditingController _email;
+  late final TextEditingController _password; // only on create
   late String _role;
   late bool _active;
   bool _loading = false;
@@ -30,74 +30,91 @@ class _EditUserScreenState extends State<EditUserScreen> {
   void initState() {
     super.initState();
     final u = widget.user;
-    _firstName = TextEditingController(text: u?.firstName ?? '');
-    _lastName  = TextEditingController(text: u?.lastName  ?? '');
-    _email     = TextEditingController(text: u?.email     ?? '');
-    _role      = u?.role   ?? 'user';
-    _active    = u?.status == 'active';
+    _fullName = TextEditingController(text: u?.fullName ?? '');
+    _email    = TextEditingController(text: u?.email    ?? '');
+    _password = TextEditingController();
+    _role     = u?.role ?? 'user';
+    _active   = u?.active ?? true;
   }
 
   Future<void> _save() async {
-    if (_firstName.text.trim().isEmpty || _email.text.trim().isEmpty) {
-      setState(() => _error = 'Ime i email su obavezni.');
+    if (_email.text.trim().isEmpty) {
+      setState(() => _error = 'Email je obavezan.');
+      return;
+    }
+    if (_isCreate && _password.text.isEmpty) {
+      setState(() => _error = 'Lozinka je obavezna za novog korisnika.');
       return;
     }
     setState(() { _loading = true; _error = null; });
     try {
-      final data = {
-        'firstName': _firstName.text.trim(),
-        'lastName':  _lastName.text.trim(),
-        'email':     _email.text.trim(),
-        'role':      _role,
-        'status':    _active ? 'active' : 'inactive',
-      };
       if (_isCreate) {
-        await ApiService.instance.createUser(data);
+        await ApiService.instance.createUser({
+          'email':    _email.text.trim(),
+          'password': _password.text,
+          'role':     _role,
+          if (_fullName.text.trim().isNotEmpty) 'fullName': _fullName.text.trim(),
+        });
       } else {
-        await ApiService.instance.updateUser(widget.user!.id, data);
+        await ApiService.instance.updateUser(widget.user!.id, {
+          if (_fullName.text.trim().isNotEmpty) 'fullName': _fullName.text.trim(),
+          'email': _email.text.trim(),
+          'role':  _role,
+        });
+        // Activate/deactivate if changed
+        if (_active != widget.user!.active) {
+          if (_active) {
+            await ApiService.instance.activateUser(widget.user!.id);
+          } else {
+            await ApiService.instance.deactivateUser(widget.user!.id);
+          }
+        }
       }
       if (mounted) {
         widget.onSaved();
         Navigator.of(context).pop();
       }
+    } on ApiException catch (e) {
+      setState(() { _error = e.message; _loading = false; });
     } on Exception {
-      setState(() {
-        _error   = 'Greška pri čuvanju. Pokušaj ponovo.';
-        _loading = false;
-      });
+      setState(() { _error = 'Greška pri čuvanju. Pokušaj ponovo.'; _loading = false; });
     }
   }
 
   Future<void> _resetPassword() async {
-    await ApiService.instance.resetUserPassword(widget.user!.id);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Reset email poslat.')),
-      );
-    }
-  }
-
-  Future<void> _delete() async {
-    final confirm = await showDialog<bool>(
+    final ctrl = TextEditingController();
+    final newPass = await showDialog<String>(
       context: context,
       builder: (_) => AlertDialog(
         backgroundColor: AppColors.adminBg2,
-        title: const Text('Obriši korisnika?'),
-        content: Text('Trajno briše nalog ${widget.user!.email}.'),
+        title: const Text('Nova lozinka', style: TextStyle(fontSize: 16)),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          obscureText: true,
+          decoration: const InputDecoration(hintText: 'Unesi novu lozinku'),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Otkaži')),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Otkaži')),
           TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Obriši', style: TextStyle(color: AppColors.danger)),
+            onPressed: () => Navigator.pop(context, ctrl.text),
+            child: const Text('Pošalji'),
           ),
         ],
       ),
     );
-    if (confirm != true) return;
-    await ApiService.instance.deleteUser(widget.user!.id);
-    if (mounted) {
-      widget.onSaved();
-      Navigator.of(context).pop();
+    if (newPass == null || newPass.isEmpty) return;
+    try {
+      await ApiService.instance.resetUserPassword(widget.user!.id, newPass);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Lozinka resetovana.')),
+        );
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
     }
   }
 
@@ -122,8 +139,7 @@ class _EditUserScreenState extends State<EditUserScreen> {
                   onTap: () => Navigator.of(context).pop(),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Icon(Icons.chevron_left, size: 16, color: c.textTertiary),
-                    Text('Korisnici',
-                      style: TextStyle(fontSize: 12, color: c.textTertiary)),
+                    Text('Korisnici', style: TextStyle(fontSize: 12, color: c.textTertiary)),
                   ]),
                 ),
                 const SizedBox(height: 10),
@@ -145,9 +161,7 @@ class _EditUserScreenState extends State<EditUserScreen> {
                     child: Text(
                       'ID · ${widget.user!.id}',
                       style: GoogleFonts.jetBrainsMono(
-                        fontSize: 10,
-                        color: AppColors.adminAccentText,
-                        letterSpacing: 0.6,
+                        fontSize: 10, color: AppColors.adminAccentText, letterSpacing: 0.6,
                       ),
                     ),
                   ),
@@ -160,28 +174,31 @@ class _EditUserScreenState extends State<EditUserScreen> {
             child: ListView(
               padding: const EdgeInsets.only(bottom: 24),
               children: [
-                _sectionHeader('Osnovni podaci'),
-                _field('Ime',     _firstName, hint: 'Marko'),
-                _field('Prezime', _lastName,  hint: 'Marković'),
-                _field('Email',   _email,     hint: 'marko@example.com',
-                  type: TextInputType.emailAddress),
-                _sectionHeader('Pristup'),
+                _sectionLabel('Osnovni podaci', c),
+                _field('Ime i prezime', _fullName, hint: 'Marko Marković', c: c),
+                _field('Email', _email, hint: 'marko@example.com',
+                  type: TextInputType.emailAddress, c: c),
+                if (_isCreate)
+                  _field('Lozinka', _password, hint: 'Privremena lozinka',
+                    obscure: true, c: c),
+
+                _sectionLabel('Pristup', c),
                 _rolePicker(c),
-                _activeToggle(c),
+                if (!_isCreate) _activeToggle(c),
 
                 if (!_isCreate) ...[
-                  _sectionHeader('Opasna zona'),
+                  _sectionLabel('Opasna zona', c),
                   _dangerZone(c),
                 ],
 
                 if (_error != null)
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                     child: Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppColors.danger.withValues(alpha:0.1),
-                        border: Border.all(color: AppColors.danger.withValues(alpha:0.3)),
+                        color: AppColors.danger.withValues(alpha: 0.1),
+                        border: Border.all(color: AppColors.danger.withValues(alpha: 0.3)),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(_error!,
@@ -198,9 +215,7 @@ class _EditUserScreenState extends State<EditUserScreen> {
                         style: OutlinedButton.styleFrom(
                           foregroundColor: c.textPrimary,
                           side: BorderSide(color: c.borderDefault),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           minimumSize: const Size(0, 46),
                         ),
                         child: const Text('Otkaži'),
@@ -215,16 +230,12 @@ class _EditUserScreenState extends State<EditUserScreen> {
                           backgroundColor: c.textPrimary,
                           foregroundColor: c.bg0,
                           minimumSize: const Size(0, 46),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
                         child: _loading
                             ? SizedBox(
                                 width: 18, height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: c.bg0,
-                                ),
+                                child: CircularProgressIndicator(strokeWidth: 2, color: c.bg0),
                               )
                             : Text(_isCreate ? 'Kreiraj' : 'Sačuvaj'),
                       ),
@@ -239,22 +250,36 @@ class _EditUserScreenState extends State<EditUserScreen> {
     );
   }
 
-  Widget _field(String label, TextEditingController ctrl, {
-    String hint = '', TextInputType type = TextInputType.text,
+  Widget _sectionLabel(String label, RoleColors c) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
+      child: Text(
+        label.toUpperCase(),
+        style: GoogleFonts.jetBrainsMono(
+          fontSize: 10, color: c.textTertiary, letterSpacing: 1.4,
+        ),
+      ),
+    );
+  }
+
+  Widget _field(
+    String label,
+    TextEditingController ctrl, {
+    required RoleColors c,
+    String hint = '',
+    TextInputType type = TextInputType.text,
+    bool obscure = false,
   }) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label,
-          style: TextStyle(
-            fontSize: 12,
-            color: RoleColorsProvider.of(context).textSecondary,
-            fontWeight: FontWeight.w500,
-          )),
+          style: TextStyle(fontSize: 12, color: c.textSecondary, fontWeight: FontWeight.w500)),
         const SizedBox(height: 7),
         TextField(
           controller: ctrl,
           keyboardType: type,
+          obscureText: obscure,
           decoration: InputDecoration(hintText: hint),
         ),
       ]),
@@ -278,9 +303,7 @@ class _EditUserScreenState extends State<EditUserScreen> {
                   decoration: BoxDecoration(
                     color: _role == r ? AppColors.adminAccentSoft : c.bg0,
                     border: Border.all(
-                      color: _role == r
-                          ? AppColors.adminAccentBorder
-                          : c.borderDefault,
+                      color: _role == r ? AppColors.adminAccentBorder : c.borderDefault,
                     ),
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -291,22 +314,17 @@ class _EditUserScreenState extends State<EditUserScreen> {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: _role == r
-                                ? AppColors.adminAccent
-                                : c.borderStrong,
+                            color: _role == r ? AppColors.adminAccent : c.borderStrong,
                             width: 1.5,
                           ),
                         ),
                         child: _role == r
-                            ? Center(
-                                child: Container(
-                                  width: 6, height: 6,
-                                  decoration: const BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: AppColors.adminAccent,
-                                  ),
+                            ? Center(child: Container(
+                                width: 6, height: 6,
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle, color: AppColors.adminAccent,
                                 ),
-                              )
+                              ))
                             : null,
                       ),
                       const SizedBox(width: 8),
@@ -373,9 +391,7 @@ class _EditUserScreenState extends State<EditUserScreen> {
                 alignment: _active ? Alignment.centerRight : Alignment.centerLeft,
                 child: Container(
                   width: 14, height: 14,
-                  decoration: BoxDecoration(
-                    color: c.bg0, shape: BoxShape.circle,
-                  ),
+                  decoration: BoxDecoration(color: c.bg0, shape: BoxShape.circle),
                 ),
               ),
             ),
@@ -397,18 +413,11 @@ class _EditUserScreenState extends State<EditUserScreen> {
         child: Column(children: [
           _dangerAction(
             title: 'Reset lozinke',
-            desc: 'Šalje email sa privremenom lozinkom.',
-            label: 'Pošalji reset',
+            desc: 'Admin postavlja novu lozinku korisniku.',
+            label: 'Resetuj',
             color: c.textPrimary,
             onTap: _resetPassword,
-          ),
-          Divider(color: c.borderSubtle, height: 1),
-          _dangerAction(
-            title: 'Obriši korisnika',
-            desc: 'Trajno briše nalog.',
-            label: 'Obriši',
-            color: AppColors.danger,
-            onTap: _delete,
+            c: c,
           ),
         ]),
       ),
@@ -421,8 +430,8 @@ class _EditUserScreenState extends State<EditUserScreen> {
     required String label,
     required Color color,
     required VoidCallback onTap,
+    required RoleColors c,
   }) {
-    final c = RoleColorsProvider.of(context);
     return Padding(
       padding: const EdgeInsets.all(14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -435,9 +444,7 @@ class _EditUserScreenState extends State<EditUserScreen> {
           onPressed: onTap,
           style: OutlinedButton.styleFrom(
             foregroundColor: color,
-            side: BorderSide(
-              color: color == AppColors.danger ? AppColors.danger : c.borderDefault,
-            ),
+            side: BorderSide(color: c.borderDefault),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             minimumSize: const Size(0, 32),
             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -448,24 +455,11 @@ class _EditUserScreenState extends State<EditUserScreen> {
     );
   }
 
-  Widget _sectionHeader(String label) {
-    final c = RoleColorsProvider.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
-      child: Text(
-        label.toUpperCase(),
-        style: GoogleFonts.jetBrainsMono(
-          fontSize: 10, color: c.textTertiary, letterSpacing: 1.4,
-        ),
-      ),
-    );
-  }
-
   @override
   void dispose() {
-    _firstName.dispose();
-    _lastName.dispose();
+    _fullName.dispose();
     _email.dispose();
+    _password.dispose();
     super.dispose();
   }
 }

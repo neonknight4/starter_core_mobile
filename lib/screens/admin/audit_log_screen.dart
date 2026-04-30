@@ -47,12 +47,12 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     setState(() => _loading = true);
     try {
       final data = await ApiService.instance.getAuditLog(page: _page);
-      final rows = (data['content'] as List? ?? [])
+      final rows = (data['items'] as List? ?? [])
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
       setState(() {
         _rows  = rows;
-        _total = data['totalElements'] as int? ?? rows.length;
+        _total = data['total'] as int? ?? rows.length;
         _loading = false;
       });
     } catch (_) {
@@ -118,9 +118,12 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                         final event = r['eventType'] as String? ?? '';
                         final label = _eventLabel[event] ?? event.toLowerCase();
                         final color = _eventColor(event);
-                        final ts    = r['timestamp'] as String? ?? '';
-                        final actor = r['actor'] as String? ?? '—';
-                        final target= r['target'] as String? ?? '—';
+                        final tsMs  = r['createdAt'] as int?;
+                        final ts    = tsMs != null
+                            ? _fmtTs(DateTime.fromMillisecondsSinceEpoch(tsMs))
+                            : '—';
+                        final actor = r['actorEmail'] as String? ?? '—';
+                        final target= r['targetEmail'] as String? ?? '—';
                         final ip    = r['ipAddress'] as String? ?? '';
 
                         return Container(
@@ -220,6 +223,12 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
         ]),
       ),
     );
+  }
+
+  String _fmtTs(DateTime dt) {
+    final d = dt.toLocal();
+    String pad(int n) => n.toString().padLeft(2, '0');
+    return '${d.year}-${pad(d.month)}-${pad(d.day)} ${pad(d.hour)}:${pad(d.minute)}';
   }
 
   Widget _pageBtn(String label, bool enabled, VoidCallback onTap, RoleColors c) {

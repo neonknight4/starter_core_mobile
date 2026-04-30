@@ -12,9 +12,8 @@ class ProfileEditScreen extends StatefulWidget {
 }
 
 class _ProfileEditScreenState extends State<ProfileEditScreen> {
-  final _firstName  = TextEditingController();
-  final _lastName   = TextEditingController();
-  final _email      = TextEditingController();
+  final _fullName    = TextEditingController();
+  final _email       = TextEditingController();
   final _currentPass = TextEditingController();
   final _newPass     = TextEditingController();
   bool _loading = false;
@@ -23,17 +22,18 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   Future<void> _save() async {
     setState(() { _loading = true; _error = null; });
     try {
-      if (_firstName.text.isNotEmpty || _lastName.text.isNotEmpty || _email.text.isNotEmpty) {
-        await ApiService.instance.updateMyProfile({
-          if (_firstName.text.isNotEmpty) 'firstName': _firstName.text.trim(),
-          if (_lastName.text.isNotEmpty)  'lastName':  _lastName.text.trim(),
-          if (_email.text.isNotEmpty)     'email':     _email.text.trim(),
-        });
+      if (_fullName.text.trim().isNotEmpty) {
+        await ApiService.instance.updateMyFullName(_fullName.text.trim());
+      }
+      if (_email.text.trim().isNotEmpty) {
+        await ApiService.instance.updateMyEmail(_email.text.trim());
       }
       if (_currentPass.text.isNotEmpty && _newPass.text.isNotEmpty) {
-        await ApiService.instance.changePassword(_currentPass.text, _newPass.text);
+        await ApiService.instance.updateMyPassword(_currentPass.text, _newPass.text);
       }
       if (mounted) Navigator.of(context).pop();
+    } on ApiException catch (e) {
+      setState(() { _error = e.message; _loading = false; });
     } on Exception {
       setState(() {
         _error   = 'Greška pri čuvanju. Pokušaj ponovo.';
@@ -74,7 +74,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             child: ListView(
               padding: const EdgeInsets.only(bottom: 24),
               children: [
-                // Avatar
+                // Avatar placeholder
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                   child: Container(
@@ -130,15 +130,14 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                 ),
 
                 _sectionLabel('LIČNI PODACI', c),
-                _field('Ime',     _firstName, hint: 'Ime', c: c),
-                _field('Prezime', _lastName,  hint: 'Prezime', c: c),
-                _field('Email',   _email,     hint: 'email@example.com',
+                _field('Ime i prezime', _fullName, hint: 'Marko Marković', c: c),
+                _field('Email', _email, hint: 'email@example.com',
                   type: TextInputType.emailAddress, c: c),
 
                 _sectionLabel('LOZINKA', c),
-                _field('Trenutna', _currentPass, hint: '••••••••',
+                _field('Trenutna lozinka', _currentPass, hint: '••••••••',
                   obscure: true, c: c),
-                _field('Nova', _newPass, hint: 'Najmanje 8 karaktera',
+                _field('Nova lozinka', _newPass, hint: 'Najmanje 8 karaktera',
                   obscure: true, c: c),
 
                 if (_error != null)
@@ -147,8 +146,8 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppColors.danger.withValues(alpha:0.1),
-                        border: Border.all(color: AppColors.danger.withValues(alpha:0.3)),
+                        color: AppColors.danger.withValues(alpha: 0.1),
+                        border: Border.all(color: AppColors.danger.withValues(alpha: 0.3)),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(_error!,
@@ -238,8 +237,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
   @override
   void dispose() {
-    _firstName.dispose();
-    _lastName.dispose();
+    _fullName.dispose();
     _email.dispose();
     _currentPass.dispose();
     _newPass.dispose();

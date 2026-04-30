@@ -30,25 +30,32 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     setState(() { _loading = true; _error = null; });
     try {
-      final res  = await ApiService.instance.login(email, pass);
-      final token = res['token'] as String;
-      final role  = res['role'] as String? ?? 'user';
-      await AuthService.instance.saveAuth(token: token, role: role);
+      final data         = await ApiService.instance.login(email, pass);
+      final token        = data['token']        as String;
+      final refreshToken = data['refreshToken'] as String?;
+      final user         = data['user']         as Map<String, dynamic>;
+      final role         = user['role']         as String? ?? 'user';
+      final mustChange   = user['mustChangePassword'] as bool? ?? false;
+
+      await AuthService.instance.saveAuth(
+        token: token, role: role, refreshToken: refreshToken,
+      );
 
       if (!mounted) return;
-      final mustChangePass = res['mustChangePassword'] as bool? ?? false;
-      if (mustChangePass) {
+      if (mustChange) {
         Navigator.of(context).pushReplacement(MaterialPageRoute(
-          builder: (_) => CompleteProfileScreen(onDone: () => widget.onLogin(role)),
+          builder: (_) => CompleteProfileScreen(
+            tempPassword: pass,
+            onDone: () => widget.onLogin(role),
+          ),
         ));
       } else {
         widget.onLogin(role);
       }
+    } on ApiException catch (e) {
+      setState(() { _error = e.message; _loading = false; });
     } on Exception {
-      setState(() {
-        _error   = 'Pogrešan email ili lozinka.';
-        _loading = false;
-      });
+      setState(() { _error = 'Pogrešan email ili lozinka.'; _loading = false; });
     }
   }
 

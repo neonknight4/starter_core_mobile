@@ -42,14 +42,14 @@ class _UsersScreenState extends State<UsersScreen> {
     setState(() => _loading = true);
     try {
       final data = await ApiService.instance.getUsers(search: _search.isEmpty ? null : _search);
-      final items = (data['content'] as List? ?? [])
+      final items = (data['items'] as List? ?? [])
           .map((e) => User.fromJson(e as Map<String, dynamic>))
           .toList();
       setState(() {
         _users   = items;
-        _total   = data['totalElements'] as int? ?? items.length;
-        _active  = items.where((u) => u.status == 'active').length;
-        _invited = items.where((u) => u.status == 'invited').length;
+        _total   = data['total'] as int? ?? items.length;
+        _active  = items.where((u) => u.active && !u.mustChangePassword).length;
+        _invited = items.where((u) => u.mustChangePassword).length;
         _loading = false;
       });
     } catch (_) {

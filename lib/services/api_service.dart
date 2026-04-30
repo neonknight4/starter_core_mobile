@@ -1,12 +1,21 @@
 import 'package:dio/dio.dart';
 import 'auth_service.dart';
 
+class ApiException implements Exception {
+  final String message;
+  final int? statusCode;
+  ApiException(this.message, {this.statusCode});
+
+  @override
+  String toString() => message;
+}
+
 class ApiService {
   static final ApiService instance = ApiService._();
   ApiService._();
 
-  // TODO: replace with real base URL
-  static const _baseUrl = 'http://localhost:8080/api';
+  static const _baseUrl = 'http://10.0.2.2:8080/api'; // Android emulator → localhost
+  // iOS simulator: use 'http://localhost:8080/api'
 
   late final Dio _dio;
 
@@ -25,93 +34,167 @@ class ApiService {
         }
         handler.next(options);
       },
-      onError: (error, handler) {
-        // 401 → treat as logged out
+      onError: (error, handler) async {
         if (error.response?.statusCode == 401) {
-          AuthService.instance.logout();
+          // Try refresh before giving up
+          final refreshed = await _tryRefresh();
+          if (refreshed) {
+            // Retry with new token
+            final opts = error.requestOptions;
+            opts.headers['Authorization'] = 'Bearer ${AuthService.instance.token}';
+            try {
+              final res = await _dio.fetch(opts);
+              handler.resolve(res);
+              return;
+            } catch (_) {}
+          }
+          await AuthService.instance.logout();
         }
         handler.next(error);
       },
     ));
   }
 
+  // Unwrap { "ok": true, "data": {...} } — throws ApiException on ok=false
+  Map<String, dynamic> _unwrap(Response res) {
+    final body = res.data as Map<String, dynamic>;
+    if (body['ok'] != true) {
+      throw ApiException(body['error'] as String? ?? 'Greška servera');
+    }
+    return body['data'] as Map<String, dynamic>? ?? {};
+  }
+
+  Future<bool> _tryRefresh() async {
+    final rt = AuthService.instance.refreshToken;
+    if (rt == null) return false;
+    try {
+      final res = await Dio().post(
+        '$_baseUrl/auth/refresh',
+        data: {'refreshToken': rt},
+        options: Options(headers: {'Content-Type': 'application/json'}),
+      );
+      final data = _unwrapRaw(res);
+      final newToken = data['token'] as String?;
+      if (newToken != null) {
+        await AuthService.instance.updateToken(newToken);
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  Map<String, dynamic> _unwrapRaw(Response res) {
+    final body = res.data as Map<String, dynamic>;
+    if (body['ok'] != true) throw ApiException(body['error'] as String? ?? 'Greška');
+    return body['data'] as Map<String, dynamic>? ?? {};
+  }
+
   // ── Auth ──────────────────────────────────────────────────────────────────
 
+  /// Returns: { token, refreshToken, user: { id, email, fullName, role, active, mustChangePassword, hasAvatar } }
   Future<Map<String, dynamic>> login(String email, String password) async {
     final res = await _dio.post('/auth/login', data: {
       'email': email,
       'password': password,
     });
-    return Map<String, dynamic>.from(res.data as Map);
+    return _unwrap(res);
   }
 
   Future<void> logout() async {
     try {
-      await _dio.post('/auth/logout');
+      await _dio.delete('/auth/logout');
     } catch (_) {}
     await AuthService.instance.logout();
-  }
-
-  Future<void> changePassword(String current, String newPass) async {
-    await _dio.post('/me/password', data: {
-      'currentPassword': current,
-      'newPassword': newPass,
-    });
   }
 
   // ── Me ────────────────────────────────────────────────────────────────────
 
   Future<Map<String, dynamic>> getMyProfile() async {
     final res = await _dio.get('/me');
-    return Map<String, dynamic>.from(res.data as Map);
+    return _unwrap(res);
   }
 
-  Future<Map<String, dynamic>> updateMyProfile(Map<String, dynamic> data) async {
-    final res = await _dio.put('/me', data: data);
-    return Map<String, dynamic>.from(res.data as Map);
+  Future<void> updateMyFullName(String fullName) async {
+    final res = await _dio.put('/me/fullname', data: {'fullName': fullName});
+    _unwrap(res);
+  }
+
+  Future<void> updateMyEmail(String email) async {
+    final res = await _dio.put('/me/email', data: {'email': email});
+    _unwrap(res);
+  }
+
+  Future<void> updateMyPassword(String currentPassword, String newPassword) async {
+    final res = await _dio.put('/me/password', data: {
+      'currentPassword': currentPassword,
+      'newPassword': newPassword,
+    });
+    _unwrap(res);
   }
 
   // ── Users (admin) ─────────────────────────────────────────────────────────
 
-  Future<Map<String, dynamic>> getUsers({int page = 0, int size = 20, String? search}) async {
-    final res = await _dio.get('/users', queryParameters: {
+  /// Returns: { items: [...], total, page, pageSize }
+  Future<Map<String, dynamic>> getUsers({
+    int page = 0,
+    int size = 20,
+    String? search,
+    String? role,
+    String? status,
+  }) async {
+    final res = await _dio.get('/admin/users', queryParameters: {
       'page': page,
       'size': size,
       if (search != null && search.isNotEmpty) 'search': search,
+      if (role   != null && role.isNotEmpty)   'role':   role,
+      if (status != null && status.isNotEmpty) 'status': status,
     });
-    return Map<String, dynamic>.from(res.data as Map);
+    return _unwrap(res);
   }
 
   Future<Map<String, dynamic>> getUser(int id) async {
-    final res = await _dio.get('/users/$id');
-    return Map<String, dynamic>.from(res.data as Map);
+    final res = await _dio.get('/admin/users/$id');
+    return _unwrap(res);
   }
 
+  /// data: { email, password, role, fullName? }
   Future<Map<String, dynamic>> createUser(Map<String, dynamic> data) async {
-    final res = await _dio.post('/users', data: data);
-    return Map<String, dynamic>.from(res.data as Map);
+    final res = await _dio.post('/admin/users', data: data);
+    return _unwrap(res);
   }
 
+  /// data: { fullName?, email?, role? }
   Future<Map<String, dynamic>> updateUser(int id, Map<String, dynamic> data) async {
-    final res = await _dio.put('/users/$id', data: data);
-    return Map<String, dynamic>.from(res.data as Map);
+    final res = await _dio.put('/admin/users/$id', data: data);
+    return _unwrap(res);
   }
 
-  Future<void> deleteUser(int id) async {
-    await _dio.delete('/users/$id');
+  Future<void> activateUser(int id) async {
+    final res = await _dio.post('/admin/users/$id/activate');
+    _unwrap(res);
   }
 
-  Future<void> resetUserPassword(int id) async {
-    await _dio.post('/users/$id/reset-password');
+  Future<void> deactivateUser(int id) async {
+    final res = await _dio.post('/admin/users/$id/deactivate');
+    _unwrap(res);
+  }
+
+  /// data: { newPassword }
+  Future<void> resetUserPassword(int id, String newPassword) async {
+    final res = await _dio.post('/admin/users/$id/reset-password', data: {
+      'newPassword': newPassword,
+    });
+    _unwrap(res);
   }
 
   // ── Audit log (admin) ─────────────────────────────────────────────────────
 
+  /// Returns: { items: [...], total, page, pageSize }
   Future<Map<String, dynamic>> getAuditLog({int page = 0, int size = 20}) async {
-    final res = await _dio.get('/audit-log', queryParameters: {
+    final res = await _dio.get('/admin/audit-log', queryParameters: {
       'page': page,
       'size': size,
     });
-    return Map<String, dynamic>.from(res.data as Map);
+    return _unwrap(res);
   }
 }
