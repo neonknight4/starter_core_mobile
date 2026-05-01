@@ -12,7 +12,7 @@ class IndexScreen extends StatelessWidget {
   void _enter(BuildContext context) {
     if (!AuthService.instance.hasOnboarded) {
       Navigator.of(context).pushReplacement(MaterialPageRoute(
-        builder: (_) => OnboardingScreen(onDone: () => _goLogin(context)),
+        builder: (_) => OnboardingScreen(onDone: _goLogin),
       ));
     } else {
       _goLogin(context);

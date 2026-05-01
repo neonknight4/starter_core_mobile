@@ -73,7 +73,12 @@ All colors accessed via `RoleColorsProvider.of(context)` (InheritedWidget from s
 
 ## API — Backend
 
-Base URL: `lib/services/api_service.dart` → `_baseUrl = 'http://localhost:8080/api'`
+Base URL configured in `lib/config.dart`. Default for Android emulator: `http://10.0.2.2:8081/api`.
+Dev run (Chrome): `flutter run -d chrome --dart-define=API_URL=http://localhost:8081/api`
+
+**Dev credentials:** `admin` / `admin` (ADMIN) · `admin@example.com` / `admin123` (ADMIN)
+
+**Login field:** backend expects `identifier` (email or username), not `email`.
 
 **Response format (all endpoints):**
 ```json
@@ -120,9 +125,8 @@ Shell (user):  [Početna] [Profil]
 
 ## Known Gaps (see PLAN.md)
 
-- `ApiService` response unwrapping not implemented (needs `data` field extraction)
-- `PUT /api/me` should be 3 separate calls (fullname / email / password)
-- Token refresh not wired up
-- Avatar display not implemented
-- Dashboard stats not used (users screen loads from `/users` not `/dashboard`)
-- Activate/deactivate use status field instead of dedicated endpoints
+Phases 1+2+3+6 done. Remaining:
+
+- **Phase 4** — Admin dashboard screen (`GET /api/admin/dashboard`)
+- **Phase 5** — UX: error messages, pull-to-refresh, search debounce, real profile data
+- **Phase 7** — `flutter_secure_storage`, cached avatars, dark/light toggle

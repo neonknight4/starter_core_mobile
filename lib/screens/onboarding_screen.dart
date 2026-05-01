@@ -3,7 +3,7 @@ import '../theme/app_theme.dart';
 import '../services/auth_service.dart';
 
 class OnboardingScreen extends StatefulWidget {
-  final VoidCallback onDone;
+  final void Function(BuildContext) onDone;
   const OnboardingScreen({super.key, required this.onDone});
 
   @override
@@ -31,12 +31,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     ),
   ];
 
+  Future<void> _skip() async {
+    await AuthService.instance.completeOnboarding();
+    if (!mounted) return;
+    widget.onDone(context);
+  }
+
   Future<void> _next() async {
     if (_step < _slides.length - 1) {
       setState(() => _step++);
     } else {
       await AuthService.instance.completeOnboarding();
-      widget.onDone();
+      if (!mounted) return;
+      widget.onDone(context);
     }
   }
 
@@ -53,10 +60,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
-                onPressed: () async {
-                  await AuthService.instance.completeOnboarding();
-                  widget.onDone();
-                },
+                onPressed: _skip,
                 child: Text(
                   'Preskoči',
                   style: TextStyle(fontSize: 13, color: AppColors.adminTextTertiary),

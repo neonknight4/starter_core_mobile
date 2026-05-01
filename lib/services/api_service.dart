@@ -94,7 +94,7 @@ class ApiService {
   /// Returns: { token, refreshToken, user: { id, email, fullName, role, active, mustChangePassword, hasAvatar } }
   Future<Map<String, dynamic>> login(String email, String password) async {
     final res = await _dio.post('/auth/login', data: {
-      'email': email,
+      'identifier': email,
       'password': password,
     });
     return _unwrap(res);
