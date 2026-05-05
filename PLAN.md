@@ -2,208 +2,155 @@
 
 ## Phase 1 — API wiring ✅ DONE
 
-### 1.1 Fix ApiService response format
-Backend wraps all responses in `{ "ok": true, "data": {...} }`.
-Current code reads `res.data` directly — will break on real backend.
-
-**Fix in `lib/services/api_service.dart`:**
-```dart
-// Helper to unwrap
-Map<String, dynamic> _unwrap(Response res) {
-  final body = res.data as Map<String, dynamic>;
-  if (body['ok'] != true) throw ApiException(body['error'] as String? ?? 'Greška');
-  return body['data'] as Map<String, dynamic>? ?? {};
-}
-```
-Apply to every method that reads `res.data`.
-
-### 1.2 Fix logout — DELETE not POST
-Current: `POST /api/auth/logout`
-Correct: `DELETE /api/auth/logout`
-
-### 1.3 Fix me update — split into 3 calls
-Current: `PUT /api/me` (doesn't exist on backend)
-Correct:
-- `PUT /api/me/fullname` — `{ fullName }`
-- `PUT /api/me/email` — `{ email }`
-- `PUT /api/me/password` — `{ currentPassword, newPassword }`
-
-Fix in `ApiService` + `ProfileEditScreen`.
-
-### 1.4 Fix admin users — activate/deactivate
-Current: `updateUser(id, { status: 'active'|'inactive' })` — backend ignores status field on PUT.
-Correct: dedicated endpoints:
-- `POST /api/admin/users/{id}/activate`
-- `POST /api/admin/users/{id}/deactivate`
-
-Fix in `EditUserScreen` toggle switch + `ApiService`.
-
-### 1.5 Fix admin users — create user fields
-Current: `{ firstName, lastName, email, role, status }`
-Correct: `{ email, password, role, fullName? }` (backend has no firstName/lastName split)
-Need to:
-- Merge first+last into `fullName` in `EditUserScreen`
-- Add password field for create mode
-- `User.fromJson` — map `fullName` to split parts (or keep fullName as one field)
-
-### 1.6 Fix audit log endpoint path
-Current: `GET /api/audit-log`
-Correct: `GET /api/admin/audit-log`
+- Unwrap `{ "ok": true, "data": {...} }` response format in all `ApiService` methods
+- Fix logout: `DELETE /api/auth/logout` (was POST)
+- Fix me update: split into 3 calls (`/me/fullname`, `/me/email`, `/me/password`)
+- Fix admin activate/deactivate: use dedicated endpoints (`/activate`, `/deactivate`)
+- Fix create user fields: `{ email, password, role, fullName? }` (no firstName/lastName split)
+- Fix audit log path: `GET /api/admin/audit-log` (was `/api/audit-log`)
+- Fix login field: backend expects `identifier`, not `email`
+- Fix JSON int cast: `(json['id'] as num).toInt()` — web Flutter returns `num`
+- Fix catch blocks: bare `catch (e)` instead of `on Exception` (Dart `Error` not caught by latter)
 
 ---
 
-## Phase 2 — Token refresh ✅ DONE (interceptor + AuthService refresh flow wired in Phase 1)
+## Phase 2 — Token refresh ✅ DONE
 
-### 2.1 Add refresh token storage
-`AuthService.saveAuth()` — also save `refreshToken` to SharedPreferences.
-
-### 2.2 Dio interceptor: auto-refresh on 401
-In `ApiService._dio` error interceptor:
-- On 401 → call `POST /api/auth/refresh` with saved refreshToken
-- If refresh succeeds → retry original request with new token
-- If refresh fails → logout (clear token, pop to login)
-
-### 2.3 LoginScreen — save refreshToken from login response
-`res['refreshToken']` → `AuthService.saveAuth(token:, refreshToken:, role:)`
+- `AuthService.saveAuth()` — persist `refreshToken` to SharedPreferences
+- Dio interceptor: auto-refresh on 401 → retry original request with new token; logout on failure
+- `LoginScreen` — save `refreshToken` from login response
 
 ---
 
 ## Phase 3 — Avatar ✅ DONE
 
-### 3.1 ApiService — upload avatar
-```dart
-Future<void> uploadAvatar(File file) async {
-  final formData = FormData.fromMap({
-    'avatar': await MultipartFile.fromFile(file.path),
-  });
-  final res = await _dio.post('/me/avatar', data: formData);
-  _unwrap(res);
-}
-```
-Need `dio` already included — just add `MultipartFile` usage.
-
-### 3.2 Avatar display in Profile + Users list
-`GET /api/avatar/{userId}` returns image bytes.
-- Use `NetworkImage` with auth header via `Dio` or use `cached_network_image` package.
-- Fallback to initials avatar when no image.
-
-### 3.3 ProfileEditScreen — wire upload button
-Currently `onPressed: () {}`. Hook into `ImagePicker` + `uploadAvatar()`.
-Add `image_picker` package.
-
-### 3.4 UsersScreen — show avatars in user rows
-Replace `InitialsAvatar` with `NetworkAvatarWidget` that tries image first.
+- `ApiService.uploadAvatar()` — multipart POST `/me/avatar`
+- `ApiService.deleteAvatar()` — DELETE `/me/avatar`
+- `UserAvatar` widget — tries `GET /api/avatar/{userId}` with Dio auth headers, fallback to initials
+- `ProfileEditScreen` — `ImagePicker` + upload button wired
+- `UsersScreen` — avatar in each user row
 
 ---
 
-## Phase 4 — Admin dashboard screen
+## Phase 4 — Admin dashboard ✅ DONE
 
-### 4.1 New screen: `lib/screens/admin/dashboard_screen.dart`
-Calls `GET /api/admin/dashboard` → returns:
-```json
-{ "totalUsers": 247, "activeUsers": 231, "inactiveUsers": 4, "adminCount": 3, "pendingOnboarding": 12 }
-```
-Show stat cards + recent activity placeholder.
-
-### 4.2 Replace UsersScreen as first tab OR add as separate tab
-Admin tabs: [Dashboard] [Korisnici] [Audit log] [Profil]
-
-### 4.3 UsersScreen — fix stats
-Currently counts from loaded page only. 
-Fix: load `/api/admin/dashboard` for correct totals.
+- `DashboardScreen` — calls `GET /api/admin/dashboard`
+- Shows 7 stat cards: total/active/inactive/admin/regular/superadmin/pendingOnboarding
+- Pull-to-refresh
+- Added as first admin tab; admin tabs now: [Dashboard] [Korisnici] [Audit log] [Profil]
 
 ---
 
-## Phase 5 — UX improvements
+## Phase 5 — UX improvements ✅ DONE
 
-### 5.1 Error handling — user-friendly messages
-Map HTTP status codes → Serbian messages:
-- 401 → "Sesija istekla. Prijavi se ponovo."
-- 403 → Navigate to AccessDeniedScreen
-- 409 → "Email adresa već postoji."
-- 500 → "Greška servera. Pokušaj ponovo."
-
-### 5.2 Pull-to-refresh
-Add `RefreshIndicator` to `UsersScreen` and `AuditLogScreen`.
-
-### 5.3 LoginScreen — auto-detect role from response
-After login, update logo label from 'ADMIN' to actual role.
-(Currently hardcoded 'ADMIN' in `_Logo` widget.)
-
-### 5.4 ProfileScreen — load real data
-Currently shows hardcoded "Administrator" / "Korisnik".
-Load from `GET /api/me` on screen init.
-
-### 5.5 HomeScreen — show real user name
-Replace "Zdravo, Korisniče" with actual name from `AuthService` or cached `/api/me` response.
-
-### 5.6 Search debounce in UsersScreen
-Currently calls API on every keystroke. Add 400ms debounce.
+- **Pull-to-refresh** — `RefreshIndicator` on `UsersScreen` and `AuditLogScreen`
+- **Search debounce** — 400ms timer in `UsersScreen` before API call
+- **Real user name on home** — `HomeScreen` reads `AuthService.fullName`
+- **Real profile data** — `ProfileScreen` loads from `GET /api/me` on init
+- **Auto-detect role** — login response role normalized via `User.normalizeRole()`
+- **Pagination on users list** — page size 20, "Učitaj više" button, `_hasMore` state
+- **Role + status filters** — two chip rows (Sve uloge / User / Admin / Superadmin; Svi statusi / Aktivni / Pozvani / Suspendovani), toggle behavior, trigger reload
+- **Error handling utility** — `lib/services/api_errors.dart` `friendlyError(e)`:
+  - `DioException` timeout → "Nema odgovora od servera."
+  - connection error → "Nema veze sa serverom."
+  - 401 → "Sesija istekla. Prijavi se ponovo."
+  - 403 → "Nedozvoljen pristup."
+  - 409 → "Email već postoji."
+  - 5xx → "Greška servera. Pokušaj ponovo."
+  - `ApiException` → backend message directly
+  - Applied in `UsersScreen`, `EditUserScreen`, `ProfileEditScreen`
+- **Inline error banner** in `UsersScreen` with "Pokušaj ponovo" retry link
 
 ---
 
 ## Phase 6 — Android & iOS config ✅ DONE
 
-### 6.1 Android — network permissions
-`android/app/src/main/AndroidManifest.xml` — add:
-```xml
-<uses-permission android:name="android.permission.INTERNET"/>
-```
-For HTTP (not HTTPS) in dev, add:
-```xml
-android:usesCleartextTraffic="true"
-```
-in `<application>` tag (dev only, remove for release).
-
-### 6.2 iOS — network config
-`ios/Runner/Info.plist` — for dev HTTP:
-```xml
-<key>NSAppTransportSecurity</key>
-<dict><key>NSAllowsArbitraryLoads</key><true/></dict>
-```
-Remove for release, use HTTPS.
-
-### 6.3 App icon + name
-- Android: `android/app/src/main/res/mipmap-*/ic_launcher.png`
-- iOS: `ios/Runner/Assets.xcassets/AppIcon.appiconset/`
-- App name: `android/app/src/main/AndroidManifest.xml` → `android:label`
-- iOS: `ios/Runner/Info.plist` → `CFBundleDisplayName`
-
-### 6.4 Change base URL for dev vs prod
-Add `lib/config.dart`:
-```dart
-class Config {
-  static const baseUrl = String.fromEnvironment(
-    'API_URL',
-    defaultValue: 'http://10.0.2.2:8080/api', // Android emulator → localhost
-  );
-}
-```
-`10.0.2.2` = Android emulator loopback to host machine.
-iOS simulator uses `localhost` directly.
+- Android: `INTERNET` permission + `usesCleartextTraffic="true"` (dev)
+- iOS: `NSAllowsArbitraryLoads` in `Info.plist` (dev)
+- `lib/config.dart` with `String.fromEnvironment('API_URL')` — override per target
+- Default: `http://localhost:8081/api` (web/desktop); override for emulator/device
 
 ---
 
-## Phase 7 — Nice to have
+## Phase 7 — Superadmin support ✅ DONE
 
-- [ ] `flutter_secure_storage` — store JWT in secure keychain instead of SharedPreferences
-- [ ] `cached_network_image` — cache avatars
-- [ ] Dark/light mode switch (base is dark-only now)
-- [ ] Localization (l10n) — strings currently hardcoded in Serbian
-- [ ] Biometric auth on token refresh
-- [ ] Push notifications (FCM)
-- [ ] Offline detection banner
+- `AppColors.superadmin*` — purple accent colors (`#A78BFA`)
+- `AppTheme.superadmin()` — MaterialTheme with purple accent
+- `RoleColors.superadmin` — maps to purple accent tokens
+- `main.dart` — three-way theme switch: superadmin / admin / user
+- `EditUserScreen._RolePicker` — shows Superadmin option when caller is superadmin
+- `UsersScreen._UserRow` — distinct badge colors for admin vs superadmin
+- `RoleColorsProvider` moved above `MaterialApp` — accessible from all Navigator-pushed routes
 
 ---
 
-## Priority order
+## Phase 8 — Remaining / next steps
 
-```
-Phase 1  ← blocker, nothing works without this
-Phase 2  ← needed for real sessions
-Phase 6  ← needed to run on device (especially Android network)
-Phase 3  ← avatar (visible feature)
-Phase 4  ← admin dashboard
-Phase 5  ← UX polish
-Phase 7  ← nice to have
-```
+### 8.1 Audit log pagination + filters
+`AuditLogScreen` currently loads page 0 only (no "Učitaj više").
+- Add same load-more pattern as `UsersScreen`
+- Optional: filter by action type (LOGIN, CREATE_USER, UPDATE_USER, DELETE_USER…)
+
+### 8.2 `flutter_secure_storage` for JWT
+Currently `SharedPreferences` stores JWT + refreshToken in plain text.
+- Add `flutter_secure_storage` package
+- Migrate `AuthService` to use secure keychain on iOS / Keystore on Android
+- SharedPreferences OK for non-sensitive state (role, onboarding flag)
+
+### 8.3 Cached network images for avatars
+`UserAvatar` currently re-fetches from network on every render.
+- Add `cached_network_image` or implement a simple in-memory/disk cache
+- Invalidate cache on avatar upload/delete
+
+### 8.4 Offline / no-network banner
+No indicator when device has no connectivity.
+- Use `connectivity_plus` package
+- Show dismissible banner at top of shell when offline
+- Retry pending requests on reconnect
+
+### 8.5 Admin — delete user with undo
+Currently delete is immediate with a confirm dialog.
+- Replace with a snackbar + undo action (deactivate first, delete on snackbar dismiss)
+- Or keep current confirm dialog but add SnackBar feedback after success
+
+### 8.6 Admin — user detail / read-only view
+Currently tapping a user goes directly to edit form.
+- Add a detail screen (`UserDetailScreen`) as the tap target
+- "Izmeni" button opens edit form from detail screen
+- Cleaner UX — less accidental edits
+
+### 8.7 Dark / light mode toggle
+App is dark-only now.
+- Add `AppTheme.adminLight()` and `AppTheme.userLight()` variants
+- Persist preference in `SharedPreferences`
+- Toggle in profile screen
+
+### 8.8 Biometric authentication
+Re-authenticate with fingerprint / Face ID instead of password on app resume.
+- `local_auth` package
+- Trigger after configurable inactivity timeout (e.g. 5 min)
+
+### 8.9 Localization (l10n)
+All strings hardcoded in Serbian.
+- `flutter_localizations` + `intl`
+- Extract strings to ARB files
+- Add English as second locale
+
+### 8.10 Push notifications
+- FCM (`firebase_messaging`) for admin event notifications
+- Backend would need to send FCM tokens to a notification service
+
+---
+
+## Status summary
+
+| Phase | Status |
+|-------|--------|
+| 1 — API wiring | ✅ Done |
+| 2 — Token refresh | ✅ Done |
+| 3 — Avatar | ✅ Done |
+| 4 — Dashboard | ✅ Done |
+| 5 — UX (pagination, filters, errors) | ✅ Done |
+| 6 — Android/iOS config | ✅ Done |
+| 7 — Superadmin support | ✅ Done |
+| 8 — Remaining proposals | ☐ Not started |

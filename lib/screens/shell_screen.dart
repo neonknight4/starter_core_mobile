@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../widgets/role_colors.dart';
+import 'admin/dashboard_screen.dart';
 import 'admin/users_screen.dart';
 import 'admin/audit_log_screen.dart';
 import 'user/home_screen.dart';
@@ -19,9 +20,12 @@ class ShellScreen extends StatefulWidget {
 class _ShellScreenState extends State<ShellScreen> {
   int _index = 0;
 
+  bool get _isAdmin => widget.role == 'admin' || widget.role == 'superadmin';
+
   List<_Tab> get _tabs {
-    if (widget.role == 'admin') {
+    if (_isAdmin) {
       return [
+        _Tab(icon: Icons.grid_view_outlined, activeIcon: Icons.grid_view, label: 'Dashboard'),
         _Tab(icon: Icons.people_outline, activeIcon: Icons.people, label: 'Korisnici'),
         _Tab(icon: Icons.history_outlined, activeIcon: Icons.history, label: 'Audit log'),
         _Tab(icon: Icons.person_outline, activeIcon: Icons.person, label: 'Profil'),
@@ -34,11 +38,12 @@ class _ShellScreenState extends State<ShellScreen> {
   }
 
   Widget _buildPage(int index) {
-    if (widget.role == 'admin') {
+    if (_isAdmin) {
       switch (index) {
-        case 0: return UsersScreen();
-        case 1: return AuditLogScreen();
-        case 2: return ProfileScreen(onLogout: widget.onLogout);
+        case 0: return DashboardScreen();
+        case 1: return UsersScreen();
+        case 2: return AuditLogScreen();
+        case 3: return ProfileScreen(onLogout: widget.onLogout);
       }
     } else {
       switch (index) {
@@ -53,9 +58,9 @@ class _ShellScreenState extends State<ShellScreen> {
   Widget build(BuildContext context) {
     final c = RoleColorsProvider.of(context);
     final tabs = _tabs;
-    final accent = widget.role == 'admin'
-        ? AppColors.adminAccent
-        : AppColors.userAccent;
+    final accent = widget.role == 'superadmin' ? AppColors.superadminAccent
+                 : _isAdmin                    ? AppColors.adminAccent
+                 : AppColors.userAccent;
 
     return Scaffold(
       backgroundColor: c.bg0,

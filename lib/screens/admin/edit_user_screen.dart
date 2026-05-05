@@ -4,6 +4,8 @@ import '../../theme/app_theme.dart';
 import '../../widgets/role_colors.dart';
 import '../../models/user.dart';
 import '../../services/api_service.dart';
+import '../../services/api_errors.dart';
+import '../../services/auth_service.dart';
 
 class EditUserScreen extends StatefulWidget {
   final User? user;
@@ -52,14 +54,14 @@ class _EditUserScreenState extends State<EditUserScreen> {
         await ApiService.instance.createUser({
           'email':    _email.text.trim(),
           'password': _password.text,
-          'role':     _role,
+          'role':     User.toApiRole(_role),
           if (_fullName.text.trim().isNotEmpty) 'fullName': _fullName.text.trim(),
         });
       } else {
         await ApiService.instance.updateUser(widget.user!.id, {
           if (_fullName.text.trim().isNotEmpty) 'fullName': _fullName.text.trim(),
           'email': _email.text.trim(),
-          'role':  _role,
+          'role':  User.toApiRole(_role),
         });
         // Activate/deactivate if changed
         if (_active != widget.user!.active) {
@@ -74,10 +76,40 @@ class _EditUserScreenState extends State<EditUserScreen> {
         widget.onSaved();
         Navigator.of(context).pop();
       }
+    } catch (e) {
+      setState(() { _error = friendlyError(e); _loading = false; });
+    }
+  }
+
+  Future<void> _deleteUser() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: AppColors.adminBg2,
+        title: const Text('Obriši korisnika', style: TextStyle(fontSize: 16)),
+        content: Text('Ovo briše korisnika "${widget.user!.email}" trajno. Nastavi?',
+          style: const TextStyle(fontSize: 13)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Otkaži')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            child: const Text('Obriši'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await ApiService.instance.deleteUser(widget.user!.id);
+      if (mounted) {
+        widget.onSaved();
+        Navigator.of(context).pop();
+      }
     } on ApiException catch (e) {
-      setState(() { _error = e.message; _loading = false; });
-    } on Exception {
-      setState(() { _error = 'Greška pri čuvanju. Pokušaj ponovo.'; _loading = false; });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
     }
   }
 
@@ -183,7 +215,20 @@ class _EditUserScreenState extends State<EditUserScreen> {
                     obscure: true, c: c),
 
                 _sectionLabel('Pristup', c),
-                _rolePicker(c),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Uloga',
+                      style: TextStyle(fontSize: 12, color: c.textSecondary, fontWeight: FontWeight.w500)),
+                    const SizedBox(height: 8),
+                    _RolePicker(
+                      selected: _role,
+                      onChanged: (r) => setState(() => _role = r),
+                      isSuperadmin: AuthService.instance.role == 'superadmin',
+                      c: c,
+                    ),
+                  ]),
+                ),
                 if (!_isCreate) _activeToggle(c),
 
                 if (!_isCreate) ...[
@@ -286,74 +331,6 @@ class _EditUserScreenState extends State<EditUserScreen> {
     );
   }
 
-  Widget _rolePicker(RoleColors c) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Uloga',
-          style: TextStyle(fontSize: 12, color: c.textSecondary, fontWeight: FontWeight.w500)),
-        const SizedBox(height: 8),
-        Row(children: [
-          for (final r in ['user', 'admin']) ...[
-            Expanded(
-              child: GestureDetector(
-                onTap: () => setState(() => _role = r),
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: _role == r ? AppColors.adminAccentSoft : c.bg0,
-                    border: Border.all(
-                      color: _role == r ? AppColors.adminAccentBorder : c.borderDefault,
-                    ),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Container(
-                        width: 14, height: 14,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: _role == r ? AppColors.adminAccent : c.borderStrong,
-                            width: 1.5,
-                          ),
-                        ),
-                        child: _role == r
-                            ? Center(child: Container(
-                                width: 6, height: 6,
-                                decoration: const BoxDecoration(
-                                  shape: BoxShape.circle, color: AppColors.adminAccent,
-                                ),
-                              ))
-                            : null,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        r == 'user' ? 'User' : 'Admin',
-                        style: TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w500, color: c.textPrimary,
-                        ),
-                      ),
-                    ]),
-                    const SizedBox(height: 2),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 22),
-                      child: Text(
-                        r == 'user' ? 'Standard' : 'Pun pristup',
-                        style: TextStyle(fontSize: 11, color: c.textTertiary),
-                      ),
-                    ),
-                  ]),
-                ),
-              ),
-            ),
-            if (r == 'user') const SizedBox(width: 8),
-          ],
-        ]),
-      ]),
-    );
-  }
-
   Widget _activeToggle(RoleColors c) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
@@ -419,6 +396,18 @@ class _EditUserScreenState extends State<EditUserScreen> {
             onTap: _resetPassword,
             c: c,
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Divider(color: c.borderSubtle, height: 1),
+          ),
+          _dangerAction(
+            title: 'Obriši korisnika',
+            desc: 'Trajno uklanja nalog iz sistema.',
+            label: 'Obriši',
+            color: AppColors.danger,
+            onTap: _deleteUser,
+            c: c,
+          ),
         ]),
       ),
     );
@@ -461,5 +450,81 @@ class _EditUserScreenState extends State<EditUserScreen> {
     _email.dispose();
     _password.dispose();
     super.dispose();
+  }
+}
+
+class _RolePicker extends StatelessWidget {
+  final String selected;
+  final ValueChanged<String> onChanged;
+  final bool isSuperadmin;
+  final RoleColors c;
+
+  const _RolePicker({
+    required this.selected,
+    required this.onChanged,
+    required this.isSuperadmin,
+    required this.c,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final roles = isSuperadmin
+        ? ['user', 'admin', 'superadmin']
+        : ['user', 'admin'];
+    final labels = {'user': 'User', 'admin': 'Admin', 'superadmin': 'Superadmin'};
+    final descs  = {'user': 'Standard', 'admin': 'Pun pristup', 'superadmin': 'Sve ovlašćenje'};
+
+    return Wrap(
+      spacing: 8, runSpacing: 8,
+      children: roles.map((r) {
+        final isSelected = selected == r;
+        final accent = r == 'superadmin' ? AppColors.superadminAccent : AppColors.adminAccent;
+        final accentSoft = r == 'superadmin' ? AppColors.superadminAccentSoft : AppColors.adminAccentSoft;
+        final accentBorder = r == 'superadmin' ? AppColors.superadminAccentBorder : AppColors.adminAccentBorder;
+        return GestureDetector(
+          onTap: () => onChanged(r),
+          child: Container(
+            width: isSuperadmin ? null : double.infinity,
+            constraints: isSuperadmin ? const BoxConstraints(minWidth: 80) : null,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: isSelected ? accentSoft : c.bg0,
+              border: Border.all(color: isSelected ? accentBorder : c.borderDefault),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Container(
+                  width: 14, height: 14,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: isSelected ? accent : c.borderStrong,
+                      width: 1.5,
+                    ),
+                  ),
+                  child: isSelected
+                      ? Center(child: Container(
+                          width: 6, height: 6,
+                          decoration: BoxDecoration(shape: BoxShape.circle, color: accent),
+                        ))
+                      : null,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  labels[r]!,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: c.textPrimary),
+                ),
+              ]),
+              const SizedBox(height: 2),
+              Padding(
+                padding: const EdgeInsets.only(left: 22),
+                child: Text(descs[r]!, style: TextStyle(fontSize: 11, color: c.textTertiary)),
+              ),
+            ]),
+          ),
+        );
+      }).toList(),
+    );
   }
 }

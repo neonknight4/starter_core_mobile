@@ -145,6 +145,14 @@ class ApiService {
     _unwrap(res);
   }
 
+  // ── Admin dashboard ───────────────────────────────────────────────────────
+
+  /// Returns: { totalUsers, activeUsers, inactiveUsers, adminUsers, regularUsers, superadminUsers, pendingOnboarding }
+  Future<Map<String, dynamic>> getDashboard() async {
+    final res = await _dio.get('/admin/dashboard');
+    return _unwrap(res);
+  }
+
   // ── Users (admin) ─────────────────────────────────────────────────────────
 
   /// Returns: { items: [...], total, page, pageSize }
@@ -197,6 +205,11 @@ class ApiService {
     final res = await _dio.post('/admin/users/$id/reset-password', data: {
       'newPassword': newPassword,
     });
+    _unwrap(res);
+  }
+
+  Future<void> deleteUser(int id) async {
+    final res = await _dio.delete('/admin/users/$id');
     _unwrap(res);
   }
 

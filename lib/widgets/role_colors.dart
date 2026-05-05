@@ -28,6 +28,17 @@ class RoleColors {
     accentBorder: AppColors.adminAccentBorder, accentText: AppColors.adminAccentText,
   );
 
+  static const RoleColors superadmin = RoleColors._(
+    bg0: AppColors.adminBg0, bg1: AppColors.adminBg1,
+    bg2: AppColors.adminBg2, bg3: AppColors.adminBg3, bg4: AppColors.adminBg4,
+    borderSubtle: AppColors.adminBorderSubtle, borderDefault: AppColors.adminBorderDefault,
+    borderStrong: AppColors.adminBorderStrong,
+    textPrimary: AppColors.adminTextPrimary, textSecondary: AppColors.adminTextSecondary,
+    textTertiary: AppColors.adminTextTertiary, textQuaternary: AppColors.adminTextQuaternary,
+    accent: AppColors.superadminAccent, accentSoft: AppColors.superadminAccentSoft,
+    accentBorder: AppColors.superadminAccentBorder, accentText: AppColors.superadminAccentText,
+  );
+
   static const RoleColors user = RoleColors._(
     bg0: AppColors.userBg0, bg1: AppColors.userBg1,
     bg2: AppColors.userBg2, bg3: AppColors.userBg3, bg4: AppColors.userBg4,
@@ -39,7 +50,11 @@ class RoleColors {
     accentBorder: AppColors.userAccentBorder, accentText: AppColors.userAccentText,
   );
 
-  static RoleColors forRole(String role) => role == 'admin' ? admin : user;
+  static RoleColors forRole(String role) {
+    if (role == 'superadmin') return superadmin;
+    if (role == 'admin') return admin;
+    return user;
+  }
 }
 
 class RoleColorsProvider extends InheritedWidget {

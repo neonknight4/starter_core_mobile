@@ -1,9 +1,40 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../widgets/role_colors.dart';
+import '../../widgets/avatar_widget.dart';
+import '../../services/auth_service.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  late String _fullName;
+  late String _initials;
+  late int? _userId;
+
+  @override
+  void initState() {
+    super.initState();
+    _fullName = AuthService.instance.fullName;
+    _userId   = AuthService.instance.userId;
+    _initials = _buildInitials(_fullName);
+  }
+
+  String _buildInitials(String name) {
+    final parts = name.trim().split(' ').where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) return parts[0][0].toUpperCase();
+    return '${parts[0][0]}${parts[parts.length - 1][0]}'.toUpperCase();
+  }
+
+  String get _greeting {
+    final first = _fullName.trim().split(' ').where((p) => p.isNotEmpty).firstOrNull ?? 'Korisniče';
+    return 'Zdravo, $first';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,29 +58,40 @@ class HomeScreen extends StatelessWidget {
                       style: TextStyle(fontSize: 13, color: c.textTertiary),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
-                      'Zdravo, Korisniče',
-                      style: TextStyle(
+                    Text(
+                      _greeting,
+                      style: const TextStyle(
                         fontSize: 24, fontWeight: FontWeight.w500, letterSpacing: -0.48,
                       ),
                     ),
                   ]),
-                  Container(
-                    width: 38, height: 38,
-                    decoration: BoxDecoration(
-                      color: c.bg3,
-                      border: Border.all(color: c.borderDefault),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: Text(
-                        'KO',
-                        style: TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.w600, color: c.textPrimary,
+                  if (_userId != null)
+                    UserAvatar(
+                      userId: _userId!,
+                      hasAvatar: false,
+                      initials: _initials,
+                      size: 38,
+                      borderRadius: 19,
+                      bgColor: c.bg3,
+                      textColor: c.textPrimary,
+                    )
+                  else
+                    Container(
+                      width: 38, height: 38,
+                      decoration: BoxDecoration(
+                        color: c.bg3,
+                        border: Border.all(color: c.borderDefault),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: Text(
+                          _initials,
+                          style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600, color: c.textPrimary,
+                          ),
                         ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),

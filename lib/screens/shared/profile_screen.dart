@@ -37,7 +37,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String get _email     => _profile?['email']    as String? ?? '';
   int?   get _userId    => _profile?['id']        as int?;
   bool   get _hasAvatar => _profile?['hasAvatar'] as bool? ?? false;
-  bool   get _isAdmin   => (_profile?['role'] as String? ?? '') == 'admin';
+  bool   get _isAdmin {
+    final r = (_profile?['role'] as String? ?? '').toUpperCase();
+    return r == 'ADMIN' || r == 'SUPERADMIN';
+  }
 
   String get _initials {
     final parts = _fullName.trim().split(' ').where((s) => s.isNotEmpty).toList();

@@ -23,6 +23,12 @@ class AppColors {
   static const adminAccentBorder = Color(0x668B7FE8);
   static const adminAccentText   = Color(0xFFB5ADF0);
 
+  // ============ SUPERADMIN (ista baza kao admin, violet akcent) ============
+  static const superadminAccent       = Color(0xFFA78BFA);
+  static const superadminAccentSoft   = Color(0x28A78BFA);
+  static const superadminAccentBorder = Color(0x66A78BFA);
+  static const superadminAccentText   = Color(0xFFC4B5FD);
+
   // ============ USER (svetlija) ============
   static const userBg0 = Color(0xFF1A1A22);
   static const userBg1 = Color(0xFF21212B);
@@ -55,6 +61,15 @@ class AppTheme {
     bg: AppColors.adminBg0,
     surface: AppColors.adminBg1,
     accent: AppColors.adminAccent,
+    textPrimary: AppColors.adminTextPrimary,
+    textSecondary: AppColors.adminTextSecondary,
+    border: AppColors.adminBorderDefault,
+  );
+
+  static ThemeData superadmin() => _build(
+    bg: AppColors.adminBg0,
+    surface: AppColors.adminBg1,
+    accent: AppColors.superadminAccent,
     textPrimary: AppColors.adminTextPrimary,
     textSecondary: AppColors.adminTextSecondary,
     border: AppColors.adminBorderDefault,

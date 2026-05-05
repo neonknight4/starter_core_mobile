@@ -42,17 +42,19 @@ class _StarterCoreAppState extends State<StarterCoreApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Starter Core',
-      debugShowCheckedModeBanner: false,
-      theme: _role == 'admin' ? AppTheme.admin() : AppTheme.user(),
-      home: _loggedIn
-          ? RoleColorsProvider(
-              role: _role,
-              colors: RoleColors.forRole(_role),
-              child: ShellScreen(role: _role, onLogout: _onLogout),
-            )
-          : IndexScreen(onLogin: _onLogin),
+    return RoleColorsProvider(
+      role: _role,
+      colors: RoleColors.forRole(_role),
+      child: MaterialApp(
+        title: 'Starter Core',
+        debugShowCheckedModeBanner: false,
+        theme: _role == 'superadmin' ? AppTheme.superadmin()
+             : _role == 'admin'      ? AppTheme.admin()
+             : AppTheme.user(),
+        home: _loggedIn
+            ? ShellScreen(role: _role, onLogout: _onLogout)
+            : IndexScreen(onLogin: _onLogin),
+      ),
     );
   }
 }

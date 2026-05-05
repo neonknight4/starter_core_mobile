@@ -17,7 +17,24 @@ class User {
     required this.hasAvatar,
   });
 
-  // Derived status — maps backend booleans to UI labels
+  // Normalizes backend enum names to lowercase display roles
+  static String normalizeRole(String raw) {
+    switch (raw.toUpperCase()) {
+      case 'SUPERADMIN':   return 'superadmin';
+      case 'ADMIN':        return 'admin';
+      default:             return 'user';
+    }
+  }
+
+  // Converts display role back to backend enum name for API calls
+  static String toApiRole(String displayRole) {
+    switch (displayRole) {
+      case 'superadmin': return 'SUPERADMIN';
+      case 'admin':      return 'ADMIN';
+      default:           return 'REGULAR_USER';
+    }
+  }
+
   String get status {
     if (!active) return 'suspended';
     if (mustChangePassword) return 'invited';
@@ -31,13 +48,13 @@ class User {
     return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
   }
 
-  bool get isAdmin => role == 'admin';
+  bool get isAdmin => role == 'admin' || role == 'superadmin';
 
   factory User.fromJson(Map<String, dynamic> json) => User(
-    id:                 json['id']                 as int,
+    id:                 (json['id'] as num).toInt(),
     fullName:           json['fullName']           as String? ?? '',
     email:              json['email']              as String,
-    role:               json['role']               as String? ?? 'user',
+    role:               User.normalizeRole(json['role'] as String? ?? ''),
     active:             json['active']             as bool? ?? false,
     mustChangePassword: json['mustChangePassword'] as bool? ?? false,
     hasAvatar:          json['hasAvatar']          as bool? ?? false,

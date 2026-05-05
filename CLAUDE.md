@@ -45,7 +45,8 @@ lib/
     complete_profile_screen.dart   ← Force password change on first login
     shell_screen.dart              ← Bottom nav shell (IndexedStack)
     admin/
-      users_screen.dart            ← Users list + stats + search + FAB
+      dashboard_screen.dart        ← Admin dashboard with 7 stat cards
+      users_screen.dart            ← Users list + stats + search + filters + pagination + FAB
       edit_user_screen.dart        ← Create/edit user
       audit_log_screen.dart        ← Audit log with pagination
     user/
@@ -67,8 +68,8 @@ padding: EdgeInsets.all(AppSpacing.lg)         // ✓
 padding: EdgeInsets.all(16)                    // ✗
 ```
 
-Two roles — admin (dark, indigo accent) and user (slightly lighter, teal accent).
-All colors accessed via `RoleColorsProvider.of(context)` (InheritedWidget from shell).
+Three roles — superadmin (purple accent), admin (dark, indigo accent), user (lighter, teal accent).
+All colors accessed via `RoleColorsProvider.of(context)` (InheritedWidget — wraps `MaterialApp` in `main.dart`, NOT just shell — so Navigator-pushed routes can access it too).
 `AppType.monoLabel` and `AppType.monoTiny` are getters (GoogleFonts — not const).
 
 ## API — Backend
@@ -119,14 +120,30 @@ Dev run (Chrome): `flutter run -d chrome --dart-define=API_URL=http://localhost:
 Index → (first time) Onboarding → Login → Shell
 Index → (returning + token valid) → Shell directly
 
-Shell (admin): [Korisnici] [Audit log] [Profil]
-Shell (user):  [Početna] [Profil]
+Shell (admin/superadmin): [Dashboard] [Korisnici] [Audit log] [Profil]
+Shell (user):             [Početna]  [Profil]
+```
+
+## Error handling
+
+`lib/services/api_errors.dart` — `friendlyError(e)` maps any caught object to a Serbian string.
+Use in every `catch` block instead of hardcoded strings:
+```dart
+} catch (e) {
+  setState(() { _error = friendlyError(e); _loading = false; });
+}
 ```
 
 ## Known Gaps (see PLAN.md)
 
-Phases 1+2+3+6 done. Remaining:
+Phases 1–7 done. Remaining (Phase 8):
 
-- **Phase 4** — Admin dashboard screen (`GET /api/admin/dashboard`)
-- **Phase 5** — UX: error messages, pull-to-refresh, search debounce, real profile data
-- **Phase 7** — `flutter_secure_storage`, cached avatars, dark/light toggle
+- **8.1** Audit log pagination + action-type filter in UI
+- **8.2** `flutter_secure_storage` — JWT in keychain instead of SharedPreferences
+- **8.3** Cached avatars — avoid re-fetch on every render
+- **8.4** Offline / no-network banner (`connectivity_plus`)
+- **8.5** Admin — delete-with-undo snackbar pattern
+- **8.6** Admin — user detail / read-only view before edit
+- **8.7** Dark/light mode toggle
+- **8.8** Biometric re-auth on app resume
+- **8.9** Localization (l10n) — extract Serbian strings to ARB

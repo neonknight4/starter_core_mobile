@@ -5,6 +5,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/role_colors.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../services/api_service.dart';
+import '../../services/api_errors.dart';
 
 class ProfileEditScreen extends StatefulWidget {
   final int?   userId;
@@ -54,16 +55,11 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     try {
       await ApiService.instance.uploadAvatar(xfile.path);
       if (mounted) setState(() { _uploading = false; _hasAvatar = true; });
-    } on ApiException catch (e) {
-      if (mounted) {
-        setState(() => _uploading = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    } on Exception {
+    } catch (e) {
       if (mounted) {
         setState(() => _uploading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Greška pri otpremanju slike.')),
+          SnackBar(content: Text(friendlyError(e))),
         );
       }
     }
@@ -84,13 +80,8 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         await ApiService.instance.updateMyPassword(_currentPass.text, _newPass.text);
       }
       if (mounted) Navigator.of(context).pop();
-    } on ApiException catch (e) {
-      setState(() { _error = e.message; _loading = false; });
-    } on Exception {
-      setState(() {
-        _error   = 'Greška pri čuvanju. Pokušaj ponovo.';
-        _loading = false;
-      });
+    } catch (e) {
+      setState(() { _error = friendlyError(e); _loading = false; });
     }
   }
 

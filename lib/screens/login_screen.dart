@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
+import '../models/user.dart';
 import 'complete_profile_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -34,11 +35,14 @@ class _LoginScreenState extends State<LoginScreen> {
       final token        = data['token']        as String;
       final refreshToken = data['refreshToken'] as String?;
       final user         = data['user']         as Map<String, dynamic>;
-      final role         = user['role']         as String? ?? 'user';
+      final role         = User.normalizeRole(user['role'] as String? ?? '');
       final mustChange   = user['mustChangePassword'] as bool? ?? false;
+      final fullName     = user['fullName']     as String? ?? '';
+      final userId       = (user['id']          as num?)?.toInt();
 
       await AuthService.instance.saveAuth(
         token: token, role: role, refreshToken: refreshToken,
+        fullName: fullName, userId: userId,
       );
 
       if (!mounted) return;
@@ -54,8 +58,8 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     } on ApiException catch (e) {
       setState(() { _error = e.message; _loading = false; });
-    } on Exception {
-      setState(() { _error = 'Pogrešan email ili lozinka.'; _loading = false; });
+    } catch (e) {
+      setState(() { _error = 'Greška: $e'; _loading = false; });
     }
   }
 

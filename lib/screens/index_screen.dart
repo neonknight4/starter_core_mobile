@@ -5,28 +5,36 @@ import '../services/auth_service.dart';
 import 'onboarding_screen.dart';
 import 'login_screen.dart';
 
-class IndexScreen extends StatelessWidget {
+class IndexScreen extends StatefulWidget {
   final void Function(String role) onLogin;
   const IndexScreen({super.key, required this.onLogin});
 
-  void _enter(BuildContext context) {
-    if (!AuthService.instance.hasOnboarded) {
-      Navigator.of(context).pushReplacement(MaterialPageRoute(
-        builder: (_) => OnboardingScreen(onDone: _goLogin),
-      ));
-    } else {
-      _goLogin(context);
-    }
-  }
+  @override
+  State<IndexScreen> createState() => _IndexScreenState();
+}
 
-  void _goLogin(BuildContext context) {
-    Navigator.of(context).pushReplacement(MaterialPageRoute(
-      builder: (_) => LoginScreen(onLogin: onLogin),
-    ));
+class _IndexScreenState extends State<IndexScreen> {
+  bool _showLogin    = false;
+  bool _showOnboard  = false;
+
+  void _enter() {
+    if (!AuthService.instance.hasOnboarded) {
+      setState(() => _showOnboard = true);
+    } else {
+      setState(() => _showLogin = true);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_showOnboard) {
+      return OnboardingScreen(onDone: (_) {
+        setState(() { _showOnboard = false; _showLogin = true; });
+      });
+    }
+    if (_showLogin) {
+      return LoginScreen(onLogin: widget.onLogin);
+    }
     return Scaffold(
       backgroundColor: AppColors.adminBg0,
       body: Stack(children: [
@@ -93,7 +101,7 @@ class IndexScreen extends StatelessWidget {
                   width: double.infinity,
                   height: 50,
                   child: ElevatedButton(
-                    onPressed: () => _enter(context),
+                    onPressed: _enter,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.adminTextPrimary,
                       foregroundColor: AppColors.adminBg0,

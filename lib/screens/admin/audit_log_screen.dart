@@ -43,20 +43,22 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     _load();
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  Future<void> _load({bool spinner = true}) async {
+    if (spinner) setState(() => _loading = true);
     try {
       final data = await ApiService.instance.getAuditLog(page: _page);
       final rows = (data['items'] as List? ?? [])
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
-      setState(() {
-        _rows  = rows;
-        _total = data['total'] as int? ?? rows.length;
-        _loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _rows  = rows;
+          _total = data['total'] as int? ?? rows.length;
+          _loading = false;
+        });
+      }
     } catch (_) {
-      setState(() => _loading = false);
+      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -69,7 +71,13 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     return Scaffold(
       backgroundColor: c.bg0,
       body: SafeArea(
-        child: CustomScrollView(slivers: [
+        child: RefreshIndicator(
+          onRefresh: () => _load(spinner: false),
+          color: RoleColorsProvider.of(context).accent,
+          backgroundColor: RoleColorsProvider.of(context).bg2,
+          child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
@@ -221,6 +229,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
             ),
           ],
         ]),
+          ),
       ),
     );
   }

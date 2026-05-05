@@ -1,6 +1,6 @@
 # starter_core_mobile
 
-Flutter mobile app for the [starter-core](../starter-core) Jakarta EE backend.
+Flutter mobile app for the [starter-core](../starter-core) Jakarta EE 10 backend.
 
 ## Setup
 
@@ -12,32 +12,70 @@ flutter analyze
 ## Running
 
 ```bash
-# Web (Chrome) — dev
+# Web (Chrome) — fastest for dev, no emulator needed
 flutter run -d chrome --dart-define=API_URL=http://localhost:8081/api
 
-# Android emulator (uses 10.0.2.2 → host localhost)
-flutter run -d emulator-5554
+# Android emulator (10.0.2.2 → host localhost)
+flutter run -d emulator-5554 --dart-define=API_URL=http://10.0.2.2:8081/api
 
 # iOS simulator
 flutter run -d iPhone --dart-define=API_URL=http://localhost:8081/api
 ```
 
-## Dev credentials (seed data)
+## Dev credentials
 
 | identifier | password | role |
 |---|---|---|
 | `admin` | `admin` | ADMIN |
 | `admin@example.com` | `admin123` | ADMIN |
-| `user@example.com` | *(PBKDF2, unknown)* | REGULAR_USER |
 
-## Tech Stack
+## Tech stack
 
 - Flutter 3.x / Dart >=3.0.0
-- `google_fonts` — Inter + JetBrains Mono
+- `google_fonts` — Inter (body) + JetBrains Mono (labels/mono)
 - `dio` — HTTP client with Bearer token + auto-refresh interceptor
 - `shared_preferences` — JWT, refresh token, role, onboarding state
+- `image_picker` — avatar upload
+
+## Features
+
+### Auth
+- Login with email or username (`identifier` field)
+- JWT + refresh token; auto-refresh on 401 via Dio interceptor
+- 3-step onboarding (first run only)
+- Force password change on first login
+
+### Roles
+Three roles with distinct themes and navigation:
+- **superadmin** — purple accent, full admin access
+- **admin** — indigo accent, full admin access
+- **user** — teal accent, personal profile only
+
+### Admin screens
+- **Dashboard** — 7 stat cards (total/active/inactive/admin/regular/superadmin/pending)
+- **Korisnici** — paginated user list (20/page), search with debounce, role + status filters, create/edit/delete, reset password, activate/deactivate
+- **Audit log** — paginated event log
+- **Profil** — view + edit profile, change password, avatar upload
+
+### User screens
+- **Početna** — greeting with name, quick actions
+- **Profil** — same as admin profile
+
+### Cross-cutting
+- Pull-to-refresh on all list screens
+- Friendly Serbian error messages for all failure modes (network, 401/403/409/5xx)
+- Design system via `RoleColors` tokens — no hardcoded colors or spacing
 
 ## Backend
 
 REST API at `http://localhost:8081/api`. All responses: `{ "ok": true, "data": {...} }`.  
-Login field: `identifier` (accepts email or username).
+See `lib/config.dart` for URL configuration. See `CLAUDE.md` for full endpoint map.
+
+## What's not done yet
+
+See `PLAN.md` Phase 8:
+- Audit log pagination UI + filters
+- `flutter_secure_storage` for JWT
+- Cached avatar images
+- Offline detection banner
+- Dark/light mode toggle
