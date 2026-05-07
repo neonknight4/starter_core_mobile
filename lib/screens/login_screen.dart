@@ -1,9 +1,12 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
 import '../services/api_service.dart';
+import '../services/api_errors.dart';
 import '../services/auth_service.dart';
 import '../models/user.dart';
+import 'auth/register_screen.dart';
 import 'complete_profile_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -56,10 +59,8 @@ class _LoginScreenState extends State<LoginScreen> {
       } else {
         widget.onLogin(role);
       }
-    } on ApiException catch (e) {
-      setState(() { _error = e.message; _loading = false; });
     } catch (e) {
-      setState(() { _error = 'Greška: $e'; _loading = false; });
+      setState(() { _error = friendlyError(e); _loading = false; });
     }
   }
 
@@ -204,6 +205,12 @@ class _LoginScreenState extends State<LoginScreen> {
                       style: TextStyle(
                         color: _accentText, fontWeight: FontWeight.w500,
                       ),
+                      recognizer: TapGestureRecognizer()
+                        ..onTap = () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                          );
+                        },
                     ),
                   ],
                 )),

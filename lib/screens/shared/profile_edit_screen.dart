@@ -32,6 +32,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   final _newPass     = TextEditingController();
   bool _loading    = false;
   bool _uploading  = false;
+  bool _deleting   = false;
   bool _hasAvatar  = false;
   String? _error;
 
@@ -59,6 +60,22 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _uploading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(friendlyError(e))),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteAvatar() async {
+    setState(() => _deleting = true);
+    try {
+      await ApiService.instance.deleteAvatar();
+      if (widget.userId != null) await UserAvatar.invalidate(widget.userId!);
+      if (mounted) setState(() { _deleting = false; _hasAvatar = false; });
+    } catch (e) {
+      if (mounted) {
+        setState(() => _deleting = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(friendlyError(e))),
         );
@@ -185,6 +202,32 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                                 ),
                               ),
                             ),
+                            if (_hasAvatar) ...[
+                              const SizedBox(height: 6),
+                              OutlinedButton.icon(
+                                onPressed: _deleting ? null : _deleteAvatar,
+                                icon: _deleting
+                                    ? SizedBox(
+                                        width: 13, height: 13,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 1.5, color: AppColors.danger,
+                                        ),
+                                      )
+                                    : const Icon(Icons.delete_outline, size: 13),
+                                label: Text(
+                                  _deleting ? 'Brišem...' : 'Ukloni sliku',
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.danger,
+                                  side: BorderSide(color: AppColors.danger.withValues(alpha: 0.4)),
+                                  minimumSize: const Size(double.infinity, 36),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 6),
                             Text('PNG/JPG, do 2 MB',
                               style: TextStyle(

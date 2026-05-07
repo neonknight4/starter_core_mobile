@@ -6,6 +6,7 @@ class User {
   final bool active;
   final bool mustChangePassword;
   final bool hasAvatar;
+  final bool locked;
 
   const User({
     required this.id,
@@ -15,6 +16,7 @@ class User {
     required this.active,
     required this.mustChangePassword,
     required this.hasAvatar,
+    this.locked = false,
   });
 
   // Normalizes backend enum names to lowercase display roles
@@ -37,6 +39,7 @@ class User {
 
   String get status {
     if (!active) return 'suspended';
+    if (locked) return 'locked';
     if (mustChangePassword) return 'invited';
     return 'active';
   }
@@ -58,6 +61,7 @@ class User {
     active:             json['active']             as bool? ?? false,
     mustChangePassword: json['mustChangePassword'] as bool? ?? false,
     hasAvatar:          json['hasAvatar']          as bool? ?? false,
+    locked:             json['locked']             as bool? ?? false,
   );
 
   Map<String, dynamic> toJson() => {

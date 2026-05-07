@@ -213,7 +213,41 @@ class ApiService {
     _unwrap(res);
   }
 
+  Future<void> unlockUser(int id) async {
+    final res = await _dio.post('/admin/users/$id/unlock');
+    _unwrap(res);
+  }
+
   // ── Audit log (admin) ─────────────────────────────────────────────────────
+
+  // ── Auth (public) ─────────────────────────────────────────────────────────
+
+  Future<Map<String, dynamic>> register(String email, String password, {String? fullName}) async {
+    final res = await _dio.post('/auth/register', data: {
+      'email': email,
+      'password': password,
+      if (fullName != null && fullName.isNotEmpty) 'fullName': fullName,
+    });
+    return _unwrap(res);
+  }
+
+  // ── Settings (admin) ──────────────────────────────────────────────────────
+
+  Future<Map<String, dynamic>> getSettings() async {
+    final res = await _dio.get('/admin/settings');
+    return _unwrap(res);
+  }
+
+  Future<Map<String, dynamic>> updateSettings({
+    bool? registrationEnabled,
+    bool? emailVerificationEnabled,
+  }) async {
+    final res = await _dio.put('/admin/settings', data: {
+      if (registrationEnabled != null) 'registrationEnabled': registrationEnabled,
+      if (emailVerificationEnabled != null) 'emailVerificationEnabled': emailVerificationEnabled,
+    });
+    return _unwrap(res);
+  }
 
   /// Returns: { items: [...], total, page, pageSize }
   Future<Map<String, dynamic>> getAuditLog({int page = 0, int size = 20, String? eventType}) async {

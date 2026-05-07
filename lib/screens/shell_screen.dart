@@ -4,6 +4,7 @@ import '../widgets/role_colors.dart';
 import 'admin/dashboard_screen.dart';
 import 'admin/users_screen.dart';
 import 'admin/audit_log_screen.dart';
+import 'admin/settings_screen.dart';
 import 'user/home_screen.dart';
 import 'shared/profile_screen.dart';
 
@@ -28,6 +29,7 @@ class _ShellScreenState extends State<ShellScreen> {
         _Tab(icon: Icons.grid_view_outlined, activeIcon: Icons.grid_view, label: 'Dashboard'),
         _Tab(icon: Icons.people_outline, activeIcon: Icons.people, label: 'Korisnici'),
         _Tab(icon: Icons.history_outlined, activeIcon: Icons.history, label: 'Audit log'),
+        _Tab(icon: Icons.settings_outlined, activeIcon: Icons.settings, label: 'Podešavanja'),
         _Tab(icon: Icons.person_outline, activeIcon: Icons.person, label: 'Profil'),
       ];
     }
@@ -43,7 +45,8 @@ class _ShellScreenState extends State<ShellScreen> {
         case 0: return DashboardScreen();
         case 1: return UsersScreen();
         case 2: return AuditLogScreen();
-        case 3: return ProfileScreen(onLogout: widget.onLogout);
+        case 3: return const SettingsScreen();
+        case 4: return ProfileScreen(onLogout: widget.onLogout);
       }
     } else {
       switch (index) {

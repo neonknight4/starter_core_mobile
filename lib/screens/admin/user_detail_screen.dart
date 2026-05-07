@@ -26,12 +26,14 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     'active':    'Aktivan',
     'invited':   'Pozvan',
     'suspended': 'Suspendovan',
+    'locked':    'Zaključan',
   };
 
   static final _statusColor = {
     'active':    AppColors.success,
     'invited':   AppColors.warning,
     'suspended': AppColors.danger,
+    'locked':    AppColors.warning,
   };
 
   @override
@@ -67,6 +69,23 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
       } else {
         await ApiService.instance.activateUser(_user.id);
       }
+      widget.onChanged();
+      await _reload();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(friendlyError(e))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _actionLoading = false);
+    }
+  }
+
+  Future<void> _unlock() async {
+    setState(() => _actionLoading = true);
+    try {
+      await ApiService.instance.unlockUser(_user.id);
       widget.onChanged();
       await _reload();
     } catch (e) {
@@ -351,6 +370,48 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                     ]),
                   ),
                 ),
+
+                // Unlock row (shown only when locked)
+                if (_user.locked) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.warning.withValues(alpha: 0.08),
+                        border: Border.all(color: AppColors.warning.withValues(alpha: 0.3)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(children: [
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(
+                              'Nalog je privremeno zaključan',
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: c.textPrimary),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Previše neuspelih pokušaja prijave.',
+                              style: TextStyle(fontSize: 11, color: c.textTertiary),
+                            ),
+                          ]),
+                        ),
+                        const SizedBox(width: 12),
+                        OutlinedButton(
+                          onPressed: _actionLoading ? null : _unlock,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.warning,
+                            side: BorderSide(color: AppColors.warning.withValues(alpha: 0.5)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            minimumSize: const Size(0, 32),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
+                          child: const Text('Otključaj', style: TextStyle(fontSize: 12)),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ],
 
                 // Danger zone
                 _sectionLabel('Opasna zona', c),
