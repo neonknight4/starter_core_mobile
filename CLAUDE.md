@@ -20,7 +20,10 @@ flutter build ios        # iOS release
 - Flutter 3.x, Dart >=3.0.0
 - `google_fonts` — Inter (body) + JetBrainsMono (labels/mono)
 - `dio` — HTTP client with Bearer token interceptor
-- `shared_preferences` — JWT token + role + onboarding state
+- `shared_preferences` — role, fullName, userId, onboarding state
+- `flutter_secure_storage` — JWT + refresh token (Keystore/Keychain)
+- `cached_network_image` — avatar caching; `CachedNetworkImage.evictFromCache()` on upload/delete
+- `image_picker` — avatar upload
 
 ## Project Structure
 
@@ -41,19 +44,23 @@ lib/
   screens/
     index_screen.dart              ← Landing
     onboarding_screen.dart         ← 3-step onboarding
-    login_screen.dart              ← Login form
+    login_screen.dart              ← Login form; Registruj se → RegisterScreen
     complete_profile_screen.dart   ← Force password change on first login
     shell_screen.dart              ← Bottom nav shell (IndexedStack)
+    auth/
+      register_screen.dart         ← Self-registration; shows requiresVerification success state
     admin/
       dashboard_screen.dart        ← Admin dashboard with 7 stat cards
       users_screen.dart            ← Users list + stats + search + filters + pagination + FAB
       edit_user_screen.dart        ← Create/edit user
-      audit_log_screen.dart        ← Audit log with pagination
+      user_detail_screen.dart      ← User detail: locked badge, unlock, activate/deactivate, reset pw, delete
+      audit_log_screen.dart        ← Audit log with pagination + eventType filter chips
+      settings_screen.dart         ← App settings: registration + email verification toggles
     user/
       home_screen.dart             ← Home with hero card + quick actions
     shared/
       profile_screen.dart          ← Profile view
-      profile_edit_screen.dart     ← Edit profile + change password
+      profile_edit_screen.dart     ← Edit profile + change password + avatar upload/delete
       access_denied_screen.dart    ← 403 screen
 ```
 
@@ -112,7 +119,12 @@ Dev run (Chrome): `flutter run -d chrome --dart-define=API_URL=http://localhost:
 | POST | `/api/admin/users/{id}/activate` | Activate user |
 | POST | `/api/admin/users/{id}/deactivate` | Deactivate user |
 | POST | `/api/admin/users/{id}/reset-password` | Admin sets new password: `{ newPassword }` |
-| GET | `/api/admin/audit-log` | Audit log: `?page=&size=` (max 100) |
+| POST | `/api/admin/users/{id}/unlock` | Clear account lockout |
+| DELETE | `/api/admin/users/{id}` | Delete user |
+| GET | `/api/admin/audit-log` | Audit log: `?page=&size=&eventType=` (max 100) |
+| GET | `/api/admin/settings` | App settings: `{ registrationEnabled, emailVerificationEnabled }` |
+| PUT | `/api/admin/settings` | Update settings (partial): `{ registrationEnabled?, emailVerificationEnabled? }` |
+| POST | `/api/auth/register` | Self-registration (public): `{ email, password, fullName? }` → `{ requiresVerification }` |
 
 ## Navigation Flow
 
@@ -120,7 +132,7 @@ Dev run (Chrome): `flutter run -d chrome --dart-define=API_URL=http://localhost:
 Index → (first time) Onboarding → Login → Shell
 Index → (returning + token valid) → Shell directly
 
-Shell (admin/superadmin): [Dashboard] [Korisnici] [Audit log] [Profil]
+Shell (admin/superadmin): [Dashboard] [Korisnici] [Audit log] [Podešavanja] [Profil]
 Shell (user):             [Početna]  [Profil]
 ```
 
@@ -136,14 +148,10 @@ Use in every `catch` block instead of hardcoded strings:
 
 ## Known Gaps (see PLAN.md)
 
-Phases 1–7 done. Remaining (Phase 8):
+Phases 1–8 (partial) done. Remaining:
 
-- **8.1** Audit log pagination + action-type filter in UI
-- **8.2** `flutter_secure_storage` — JWT in keychain instead of SharedPreferences
-- **8.3** Cached avatars — avoid re-fetch on every render
 - **8.4** Offline / no-network banner (`connectivity_plus`)
 - **8.5** Admin — delete-with-undo snackbar pattern
-- **8.6** Admin — user detail / read-only view before edit
 - **8.7** Dark/light mode toggle
 - **8.8** Biometric re-auth on app resume
 - **8.9** Localization (l10n) — extract Serbian strings to ARB

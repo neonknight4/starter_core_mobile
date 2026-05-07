@@ -84,61 +84,69 @@
 
 ---
 
-## Phase 8 — Remaining / next steps
+## Phase 8 — Remaining / next steps ✅ (partial)
 
-### 8.1 Audit log pagination + filters
-`AuditLogScreen` currently loads page 0 only (no "Učitaj više").
-- Add same load-more pattern as `UsersScreen`
-- Optional: filter by action type (LOGIN, CREATE_USER, UPDATE_USER, DELETE_USER…)
+### 8.1 Audit log pagination + filters ✅ DONE
+- "Učitaj više" load-more pattern (same as `UsersScreen`)
+- Action-type filter chips (10 event types + "Sve"); `?eventType=` query param
 
-### 8.2 `flutter_secure_storage` for JWT
-Currently `SharedPreferences` stores JWT + refreshToken in plain text.
-- Add `flutter_secure_storage` package
-- Migrate `AuthService` to use secure keychain on iOS / Keystore on Android
-- SharedPreferences OK for non-sensitive state (role, onboarding flag)
+### 8.2 `flutter_secure_storage` for JWT ✅ DONE
+- `flutter_secure_storage ^9.0.0` added
+- `AuthService` migrated: JWT + refreshToken → secure storage (Keystore/Keychain)
+- SharedPreferences kept for role, fullName, userId, onboarding flag
 
-### 8.3 Cached network images for avatars
-`UserAvatar` currently re-fetches from network on every render.
-- Add `cached_network_image` or implement a simple in-memory/disk cache
-- Invalidate cache on avatar upload/delete
+### 8.3 Cached network images for avatars ✅ DONE
+- `cached_network_image ^3.3.0` added
+- `UserAvatar` widget uses `CachedNetworkImage`
+- `UserAvatar.invalidate(userId)` / `AuthService.invalidateAvatar(userId)` evict cache on upload/delete
 
 ### 8.4 Offline / no-network banner
-No indicator when device has no connectivity.
-- Use `connectivity_plus` package
-- Show dismissible banner at top of shell when offline
-- Retry pending requests on reconnect
+- `connectivity_plus` package
+- Dismissible banner at top of shell when offline
 
 ### 8.5 Admin — delete user with undo
-Currently delete is immediate with a confirm dialog.
-- Replace with a snackbar + undo action (deactivate first, delete on snackbar dismiss)
-- Or keep current confirm dialog but add SnackBar feedback after success
+- Snackbar + undo action pattern (deactivate first, delete on dismiss)
 
-### 8.6 Admin — user detail / read-only view
-Currently tapping a user goes directly to edit form.
-- Add a detail screen (`UserDetailScreen`) as the tap target
-- "Izmeni" button opens edit form from detail screen
-- Cleaner UX — less accidental edits
+### 8.6 Admin — user detail / read-only view ✅ DONE
+- `UserDetailScreen` — avatar, name, email, role badge, status dot, ID chip
+- Locked badge + "Otključaj" button when account is locked
+- Activate/deactivate toggle, reset password dialog, delete confirm
+- "Izmeni" opens `EditUserScreen`; reloads on return
 
 ### 8.7 Dark / light mode toggle
-App is dark-only now.
-- Add `AppTheme.adminLight()` and `AppTheme.userLight()` variants
-- Persist preference in `SharedPreferences`
-- Toggle in profile screen
+- `AppTheme.adminLight()` and `AppTheme.userLight()` variants
+- Persist in SharedPreferences, toggle in profile screen
 
 ### 8.8 Biometric authentication
-Re-authenticate with fingerprint / Face ID instead of password on app resume.
-- `local_auth` package
-- Trigger after configurable inactivity timeout (e.g. 5 min)
+- `local_auth` package, trigger after inactivity timeout
 
 ### 8.9 Localization (l10n)
-All strings hardcoded in Serbian.
-- `flutter_localizations` + `intl`
-- Extract strings to ARB files
-- Add English as second locale
+- `flutter_localizations` + `intl`, ARB files, English as second locale
 
-### 8.10 Push notifications
-- FCM (`firebase_messaging`) for admin event notifications
-- Backend would need to send FCM tokens to a notification service
+---
+
+## Phase 9 — Backend feature parity (done alongside Phase 8)
+
+### Account lockout UI ✅ DONE
+- `User.locked` field from `UserResponse.locked` (backend fix)
+- `User.status` returns `'locked'` when locked
+- `api_errors.dart` maps HTTP 423 → Serbian message
+- `UserDetailScreen` shows locked badge + "Otključaj" button → `ApiService.unlockUser(id)`
+
+### Registration ✅ DONE
+- `RegisterScreen` — email, password, fullName (optional); success state shows verification notice
+- `LoginScreen` "Registruj se" link wired to `RegisterScreen`
+- `ApiService.register(email, password, {fullName?})` → `POST /api/auth/register`
+- `friendlyError(e)` used in login catch (replaces hardcoded `'Greška: $e'`)
+
+### Admin settings ✅ DONE
+- `SettingsScreen` — two toggle rows (registracija, email verifikacija)
+- `ApiService.getSettings()` / `updateSettings({registrationEnabled?, emailVerificationEnabled?})`
+- Shell admin tabs: [Dashboard] [Korisnici] [Audit log] [**Podešavanja**] [Profil]
+
+### Delete avatar ✅ DONE
+- `ProfileEditScreen` shows "Ukloni sliku" button when `_hasAvatar == true`
+- Calls `ApiService.deleteAvatar()` then `UserAvatar.invalidate(userId)`
 
 ---
 
@@ -153,4 +161,13 @@ All strings hardcoded in Serbian.
 | 5 — UX (pagination, filters, errors) | ✅ Done |
 | 6 — Android/iOS config | ✅ Done |
 | 7 — Superadmin support | ✅ Done |
-| 8 — Remaining proposals | ☐ Not started |
+| 8.1 — Audit log pagination + filters | ✅ Done |
+| 8.2 — Secure storage | ✅ Done |
+| 8.3 — Cached avatars | ✅ Done |
+| 8.4 — Offline banner | ☐ Todo |
+| 8.5 — Delete with undo | ☐ Todo |
+| 8.6 — User detail screen | ✅ Done |
+| 8.7 — Dark/light mode | ☐ Todo |
+| 8.8 — Biometric re-auth | ☐ Todo |
+| 8.9 — Localization | ☐ Todo |
+| 9 — Backend feature parity (lockout UI, registration, settings, delete avatar) | ✅ Done |
