@@ -16,6 +16,9 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   List<Map<String, dynamic>> _rows = [];
   int _total = 0, _page = 0;
   bool _loading = true;
+  String? _filterEvent;
+
+  static const _pageSize = 20;
 
   static const _eventLabel = {
     'LOGIN_SUCCESS':    'login.success',
@@ -29,6 +32,19 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     'PASSWORD_RESET':   'password.reset',
     'AVATAR_UPDATED':   'avatar.updated',
   };
+
+  static const _filterOptions = [
+    ('LOGIN_SUCCESS',    'Login OK'),
+    ('LOGIN_FAILURE',    'Login fail'),
+    ('LOGOUT',           'Logout'),
+    ('USER_CREATED',     'Kreiran'),
+    ('USER_UPDATED',     'Izmenjen'),
+    ('USER_DELETED',     'Obrisan'),
+    ('USER_ACTIVATED',   'Aktiviran'),
+    ('USER_DEACTIVATED', 'Deaktiviran'),
+    ('PASSWORD_RESET',   'Reset lozinke'),
+    ('AVATAR_UPDATED',   'Avatar'),
+  ];
 
   Color _eventColor(String event) {
     if (event.contains('FAILURE') || event.contains('DELETED')) return AppColors.danger;
@@ -46,7 +62,11 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   Future<void> _load({bool spinner = true}) async {
     if (spinner) setState(() => _loading = true);
     try {
-      final data = await ApiService.instance.getAuditLog(page: _page);
+      final data = await ApiService.instance.getAuditLog(
+        page: _page,
+        size: _pageSize,
+        eventType: _filterEvent,
+      );
       final rows = (data['items'] as List? ?? [])
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
@@ -62,174 +82,224 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     }
   }
 
+  void _setFilter(String? event) {
+    setState(() {
+      _filterEvent = event;
+      _page = 0;
+    });
+    _load();
+  }
+
+  void _goPage(int page) {
+    setState(() => _page = page);
+    _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = RoleColorsProvider.of(context);
-    final pageSize = 20;
-    final totalPages = (_total / pageSize).ceil();
+    final totalPages = (_total / _pageSize).ceil();
+    final from = _page * _pageSize + 1;
+    final to   = _page * _pageSize + _rows.length;
 
     return Scaffold(
       backgroundColor: c.bg0,
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: () => _load(spinner: false),
-          color: RoleColorsProvider.of(context).accent,
-          backgroundColor: RoleColorsProvider.of(context).bg2,
+          color: c.accent,
+          backgroundColor: c.bg2,
           child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Audit log',
-                    style: TextStyle(
-                      fontSize: 22, fontWeight: FontWeight.w500, letterSpacing: -0.4,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text('Hronološki zapis akcija u sistemu',
-                    style: TextStyle(fontSize: 12, color: c.textTertiary)),
-                ],
-              ),
-            ),
-          ),
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
 
-          if (_loading)
-            const SliverFillRemaining(child: Center(child: CircularProgressIndicator()))
-          else if (_rows.isEmpty)
-            SliverFillRemaining(
-              child: EmptyState(
-                icon: Icons.history,
-                title: 'Nema zapisa',
-                description: 'Aktivnosti će se pojaviti ovde.',
-              ),
-            )
-          else ...[
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: c.bg1,
-                    border: Border.all(color: c.borderSubtle),
-                    borderRadius: BorderRadius.circular(14),
+              // Header
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Audit log',
+                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w500, letterSpacing: -0.4),
+                      ),
+                      const SizedBox(height: 4),
+                      Text('Hronološki zapis akcija u sistemu',
+                        style: TextStyle(fontSize: 12, color: c.textTertiary)),
+                    ],
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: Column(
-                      children: List.generate(_rows.length, (i) {
-                        final r = _rows[i];
-                        final event = r['eventType'] as String? ?? '';
-                        final label = _eventLabel[event] ?? event.toLowerCase();
-                        final color = _eventColor(event);
-                        final tsMs  = r['createdAt'] as int?;
-                        final ts    = tsMs != null
-                            ? _fmtTs(DateTime.fromMillisecondsSinceEpoch(tsMs))
-                            : '—';
-                        final actor = r['actorEmail'] as String? ?? '—';
-                        final target= r['targetEmail'] as String? ?? '—';
-                        final ip    = r['ipAddress'] as String? ?? '';
+                ),
+              ),
 
-                        return Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            border: Border(
-                              bottom: BorderSide(
-                                color: i < _rows.length - 1
-                                    ? c.borderSubtle
-                                    : Colors.transparent,
+              // Filter chips
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 36,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    children: [
+                      _chip('Sve', null, c),
+                      ..._filterOptions.map((o) => _chip(o.$2, o.$1, c)),
+                    ],
+                  ),
+                ),
+              ),
+
+              const SliverToBoxAdapter(child: SizedBox(height: 12)),
+
+              if (_loading)
+                const SliverFillRemaining(child: Center(child: CircularProgressIndicator()))
+              else if (_rows.isEmpty)
+                SliverFillRemaining(
+                  child: EmptyState(
+                    icon: Icons.history,
+                    title: 'Nema zapisa',
+                    description: 'Nema aktivnosti za izabrani filter.',
+                  ),
+                )
+              else ...[
+
+                // Rows
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: c.bg1,
+                        border: Border.all(color: c.borderSubtle),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Column(
+                          children: List.generate(_rows.length, (i) {
+                            final r = _rows[i];
+                            final event  = r['eventType'] as String? ?? '';
+                            final label  = _eventLabel[event] ?? event.toLowerCase();
+                            final color  = _eventColor(event);
+                            final tsMs   = r['createdAt'] as int?;
+                            final ts     = tsMs != null
+                                ? _fmtTs(DateTime.fromMillisecondsSinceEpoch(tsMs))
+                                : '—';
+                            final actor  = r['actorEmail'] as String? ?? '—';
+                            final target = r['targetEmail'] as String? ?? '—';
+                            final ip     = r['ipAddress'] as String? ?? '';
+
+                            return Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  bottom: BorderSide(
+                                    color: i < _rows.length - 1 ? c.borderSubtle : Colors.transparent,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Row(children: [
+                                        Container(
+                                          width: 6, height: 6,
+                                          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          label,
+                                          style: GoogleFonts.jetBrainsMono(fontSize: 11, color: c.textSecondary),
+                                        ),
+                                      ]),
+                                      Text(
+                                        ts,
+                                        style: GoogleFonts.jetBrainsMono(fontSize: 10, color: c.textTertiary),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    actor,
+                                    style: TextStyle(fontSize: 12, color: c.textPrimary),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 2),
                                   Row(children: [
-                                    Container(
-                                      width: 6, height: 6,
-                                      decoration: BoxDecoration(
-                                        color: color, shape: BoxShape.circle,
+                                    Expanded(
+                                      child: Text(
+                                        '→ $target',
+                                        style: TextStyle(fontSize: 11, color: c.textTertiary),
+                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
                                     const SizedBox(width: 8),
                                     Text(
-                                      label,
-                                      style: GoogleFonts.jetBrainsMono(
-                                        fontSize: 11, color: c.textSecondary,
-                                      ),
+                                      ip,
+                                      style: GoogleFonts.jetBrainsMono(fontSize: 10, color: c.textTertiary),
                                     ),
                                   ]),
-                                  Text(
-                                    ts,
-                                    style: GoogleFonts.jetBrainsMono(
-                                      fontSize: 10, color: c.textTertiary,
-                                    ),
-                                  ),
                                 ],
                               ),
-                              const SizedBox(height: 6),
-                              Text(
-                                actor,
-                                style: TextStyle(fontSize: 12, color: c.textPrimary),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 2),
-                              Row(children: [
-                                Expanded(
-                                  child: Text(
-                                    '→ $target',
-                                    style: TextStyle(fontSize: 11, color: c.textTertiary),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  ip,
-                                  style: GoogleFonts.jetBrainsMono(
-                                    fontSize: 10, color: c.textTertiary,
-                                  ),
-                                ),
-                              ]),
-                            ],
-                          ),
-                        );
-                      }),
+                            );
+                          }),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
 
-            // Pagination
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '${_page * pageSize + 1}–${(_page * pageSize + _rows.length)} / $_total',
-                      style: TextStyle(fontSize: 11, color: c.textTertiary),
+                // Pagination bar
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '$from–$to / $_total',
+                          style: TextStyle(fontSize: 11, color: c.textTertiary),
+                        ),
+                        Row(children: [
+                          _pageBtn('‹', _page > 0, () => _goPage(_page - 1), c),
+                          const SizedBox(width: 4),
+                          _pageBtn('›', _page < totalPages - 1, () => _goPage(_page + 1), c),
+                        ]),
+                      ],
                     ),
-                    Row(children: [
-                      _pageBtn('‹', _page > 0, () => setState(() { _page--; _load(); }), c),
-                      const SizedBox(width: 4),
-                      _pageBtn('›', _page < totalPages - 1, () => setState(() { _page++; _load(); }), c),
-                    ]),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-          ],
-        ]),
+              ],
+            ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _chip(String label, String? value, RoleColors c) {
+    final active = _filterEvent == value;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: GestureDetector(
+        onTap: () => _setFilter(value),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: active ? c.accent.withValues(alpha: 0.15) : c.bg2,
+            border: Border.all(color: active ? c.accent : c.borderSubtle),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              color: active ? c.accent : c.textSecondary,
+              fontWeight: active ? FontWeight.w600 : FontWeight.normal,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -246,7 +316,6 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
       child: Container(
         width: 30, height: 30,
         decoration: BoxDecoration(
-          color: enabled ? Colors.transparent : Colors.transparent,
           border: Border.all(color: c.borderSubtle),
           borderRadius: BorderRadius.circular(8),
         ),

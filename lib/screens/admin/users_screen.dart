@@ -9,6 +9,7 @@ import '../../services/api_service.dart';
 import '../../services/api_errors.dart';
 import '../../widgets/avatar_widget.dart';
 import 'edit_user_screen.dart';
+import 'user_detail_screen.dart';
 
 class UsersScreen extends StatefulWidget {
   const UsersScreen({super.key});
@@ -134,8 +135,8 @@ class _UsersScreenState extends State<UsersScreen> {
     MaterialPageRoute(builder: (_) => EditUserScreen(onSaved: _load)),
   );
 
-  void _openEdit(User u) => Navigator.of(context).push(
-    MaterialPageRoute(builder: (_) => EditUserScreen(user: u, onSaved: _load)),
+  void _openDetail(User u) => Navigator.of(context).push(
+    MaterialPageRoute(builder: (_) => UserDetailScreen(user: u, onChanged: _load)),
   );
 
   Widget _chip(String label, bool selected, VoidCallback onTap, RoleColors c) {
@@ -394,7 +395,7 @@ class _UsersScreenState extends State<UsersScreen> {
                                 last: i == _users.length - 1,
                                 statusLabel: _statusLabel[u.status] ?? u.status,
                                 statusColor: _statusColor[u.status] ?? c.textTertiary,
-                                onTap: () => _openEdit(u),
+                                onTap: () => _openDetail(u),
                               );
                             }),
                           ),

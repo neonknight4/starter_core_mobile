@@ -216,11 +216,10 @@ class ApiService {
   // ── Audit log (admin) ─────────────────────────────────────────────────────
 
   /// Returns: { items: [...], total, page, pageSize }
-  Future<Map<String, dynamic>> getAuditLog({int page = 0, int size = 20}) async {
-    final res = await _dio.get('/admin/audit-log', queryParameters: {
-      'page': page,
-      'size': size,
-    });
+  Future<Map<String, dynamic>> getAuditLog({int page = 0, int size = 20, String? eventType}) async {
+    final params = <String, dynamic>{'page': page, 'size': size};
+    if (eventType != null) params['eventType'] = eventType;
+    final res = await _dio.get('/admin/audit-log', queryParameters: params);
     return _unwrap(res);
   }
 }

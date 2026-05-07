@@ -54,6 +54,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     setState(() => _uploading = true);
     try {
       await ApiService.instance.uploadAvatar(xfile.path);
+      if (widget.userId != null) await UserAvatar.invalidate(widget.userId!);
       if (mounted) setState(() { _uploading = false; _hasAvatar = true; });
     } catch (e) {
       if (mounted) {

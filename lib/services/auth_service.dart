@@ -1,15 +1,23 @@
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class AuthService {
   static final AuthService instance = AuthService._();
   AuthService._();
 
-  static const _keyToken        = 'auth_token';
-  static const _keyRefreshToken = 'auth_refresh_token';
-  static const _keyRole         = 'auth_role';
-  static const _keyFullName     = 'auth_full_name';
-  static const _keyUserId       = 'auth_user_id';
-  static const _keyOnboarded    = 'onboarded';
+  // Sensitive — keychain/Keystore
+  static const _secKeyToken        = 'auth_token';
+  static const _secKeyRefreshToken = 'auth_refresh_token';
+
+  // Non-sensitive — SharedPreferences
+  static const _keyRole      = 'auth_role';
+  static const _keyFullName  = 'auth_full_name';
+  static const _keyUserId    = 'auth_user_id';
+  static const _keyOnboarded = 'onboarded';
+
+  static const _secure = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+  );
 
   String? _token;
   String? _refreshToken;
@@ -27,9 +35,14 @@ class AuthService {
   bool    get hasOnboarded => _onboarded;
 
   Future<void> init() async {
-    final prefs  = await SharedPreferences.getInstance();
-    _token        = prefs.getString(_keyToken);
-    _refreshToken = prefs.getString(_keyRefreshToken);
+    final results = await Future.wait([
+      _secure.read(key: _secKeyToken),
+      _secure.read(key: _secKeyRefreshToken),
+      SharedPreferences.getInstance(),
+    ]);
+    _token        = results[0] as String?;
+    _refreshToken = results[1] as String?;
+    final prefs   = results[2] as SharedPreferences;
     _role         = prefs.getString(_keyRole) ?? 'user';
     _fullName     = prefs.getString(_keyFullName) ?? '';
     _userId       = prefs.getInt(_keyUserId);
@@ -48,20 +61,21 @@ class AuthService {
     _refreshToken = refreshToken;
     _fullName     = fullName;
     _userId       = userId;
+
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyToken, token);
-    await prefs.setString(_keyRole, role);
-    await prefs.setString(_keyFullName, fullName);
-    if (userId != null) await prefs.setInt(_keyUserId, userId);
-    if (refreshToken != null) {
-      await prefs.setString(_keyRefreshToken, refreshToken);
-    }
+    await Future.wait([
+      _secure.write(key: _secKeyToken, value: token),
+      if (refreshToken != null)
+        _secure.write(key: _secKeyRefreshToken, value: refreshToken),
+      prefs.setString(_keyRole, role),
+      prefs.setString(_keyFullName, fullName),
+      if (userId != null) prefs.setInt(_keyUserId, userId),
+    ]);
   }
 
   Future<void> updateToken(String token) async {
     _token = token;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyToken, token);
+    await _secure.write(key: _secKeyToken, value: token);
   }
 
   Future<void> completeOnboarding() async {
@@ -76,11 +90,14 @@ class AuthService {
     _role         = 'user';
     _fullName     = '';
     _userId       = null;
+
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_keyToken);
-    await prefs.remove(_keyRefreshToken);
-    await prefs.remove(_keyRole);
-    await prefs.remove(_keyFullName);
-    await prefs.remove(_keyUserId);
+    await Future.wait([
+      _secure.delete(key: _secKeyToken),
+      _secure.delete(key: _secKeyRefreshToken),
+      prefs.remove(_keyRole),
+      prefs.remove(_keyFullName),
+      prefs.remove(_keyUserId),
+    ]);
   }
 }

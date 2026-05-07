@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../config.dart';
 
 class UserAvatar extends StatelessWidget {
@@ -21,17 +22,23 @@ class UserAvatar extends StatelessWidget {
     this.textColor,
   });
 
+  static String _url(int userId) => '${Config.baseUrl}/avatar/$userId';
+
+  static Future<void> invalidate(int userId) =>
+      CachedNetworkImage.evictFromCache(_url(userId));
+
   @override
   Widget build(BuildContext context) {
     if (hasAvatar) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
-        child: Image.network(
-          '${Config.baseUrl}/avatar/$userId',
+        child: CachedNetworkImage(
+          imageUrl: _url(userId),
           width: size,
           height: size,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _fallback(context),
+          placeholder: (_, __) => _fallback(context),
+          errorWidget: (_, __, ___) => _fallback(context),
         ),
       );
     }
