@@ -146,6 +146,14 @@ Use in every `catch` block instead of hardcoded strings:
 }
 ```
 
+## Patterns — common pitfalls fixed
+
+- `TapGestureRecognizer` u `TextSpan` → store kao field, dispose u `dispose()`; ne kreirati inline u `build()`
+- `TextEditingController` kreiran za dialog → `ctrl.dispose()` odmah posle `await showDialog()`
+- `setState` u `catch` bloku → uvek `if (mounted) setState(...)`
+- `on ApiException` / `on Exception` → koristiti `catch (e)` + `friendlyError(e)` svuda
+- Token refresh race: `_refreshing` guard u Dio interceptoru — simultani 401-ovi ne okidaju dvostruki refresh
+
 ## Known Gaps (see PLAN.md)
 
 Phases 1–8 (partial) done. Remaining:

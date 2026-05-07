@@ -171,3 +171,4 @@
 | 8.8 — Biometric re-auth | ☐ Todo |
 | 8.9 — Localization | ☐ Todo |
 | 9 — Backend feature parity (lockout UI, registration, settings, delete avatar) | ✅ Done |
+| Code audit fixes (GestureRecognizer leak, mounted checks, ctrl.dispose, error states, refresh race) | ✅ Done |
