@@ -106,9 +106,9 @@ class _EditUserScreenState extends State<EditUserScreen> {
         widget.onSaved();
         Navigator.of(context).pop();
       }
-    } on ApiException catch (e) {
+    } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
       }
     }
   }
@@ -135,6 +135,7 @@ class _EditUserScreenState extends State<EditUserScreen> {
         ],
       ),
     );
+    ctrl.dispose();
     if (newPass == null || newPass.isEmpty) return;
     try {
       await ApiService.instance.resetUserPassword(widget.user!.id, newPass);
@@ -143,9 +144,9 @@ class _EditUserScreenState extends State<EditUserScreen> {
           const SnackBar(content: Text('Lozinka resetovana.')),
         );
       }
-    } on ApiException catch (e) {
+    } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
       }
     }
   }

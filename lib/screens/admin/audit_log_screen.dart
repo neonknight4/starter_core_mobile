@@ -4,6 +4,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/role_colors.dart';
 import '../../widgets/common.dart';
 import '../../services/api_service.dart';
+import '../../services/api_errors.dart';
 
 class AuditLogScreen extends StatefulWidget {
   const AuditLogScreen({super.key});
@@ -17,6 +18,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   int _total = 0, _page = 0;
   bool _loading = true;
   String? _filterEvent;
+  String? _error;
 
   static const _pageSize = 20;
 
@@ -60,7 +62,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   }
 
   Future<void> _load({bool spinner = true}) async {
-    if (spinner) setState(() => _loading = true);
+    if (spinner) setState(() { _loading = true; _error = null; });
     try {
       final data = await ApiService.instance.getAuditLog(
         page: _page,
@@ -77,8 +79,8 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
           _loading = false;
         });
       }
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
+    } catch (e) {
+      if (mounted) setState(() { _loading = false; _error = friendlyError(e); });
     }
   }
 
@@ -151,6 +153,14 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
 
               if (_loading)
                 const SliverFillRemaining(child: Center(child: CircularProgressIndicator()))
+              else if (_error != null)
+                SliverFillRemaining(
+                  child: EmptyState(
+                    icon: Icons.error_outline,
+                    title: 'Greška',
+                    description: _error!,
+                  ),
+                )
               else if (_rows.isEmpty)
                 SliverFillRemaining(
                   child: EmptyState(

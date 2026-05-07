@@ -121,6 +121,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
         ],
       ),
     );
+    ctrl.dispose();
     if (newPass == null || newPass.isEmpty) return;
     try {
       await ApiService.instance.resetUserPassword(_user.id, newPass);

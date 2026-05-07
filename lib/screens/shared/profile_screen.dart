@@ -4,6 +4,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/role_colors.dart';
 import '../../widgets/avatar_widget.dart';
 import '../../services/api_service.dart';
+import '../../services/api_errors.dart';
 import 'profile_edit_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -28,8 +29,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final data = await ApiService.instance.getMyProfile();
       if (mounted) setState(() { _profile = data; _loading = false; });
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(friendlyError(e))),
+        );
+      }
     }
   }
 

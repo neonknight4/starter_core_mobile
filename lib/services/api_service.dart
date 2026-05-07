@@ -18,6 +18,7 @@ class ApiService {
   static const _baseUrl = Config.baseUrl;
 
   late final Dio _dio;
+  bool _refreshing = false;
 
   void init() {
     _dio = Dio(BaseOptions(
@@ -35,11 +36,11 @@ class ApiService {
         handler.next(options);
       },
       onError: (error, handler) async {
-        if (error.response?.statusCode == 401) {
-          // Try refresh before giving up
+        if (error.response?.statusCode == 401 && !_refreshing) {
+          _refreshing = true;
           final refreshed = await _tryRefresh();
+          _refreshing = false;
           if (refreshed) {
-            // Retry with new token
             final opts = error.requestOptions;
             opts.headers['Authorization'] = 'Bearer ${AuthService.instance.token}';
             try {

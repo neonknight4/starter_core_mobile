@@ -20,10 +20,19 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _email    = TextEditingController();
   final _password = TextEditingController();
+  late final TapGestureRecognizer _registerRecognizer;
   bool _remember  = true;
   bool _showPass  = false;
   bool _loading   = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _registerRecognizer = TapGestureRecognizer()
+      ..onTap = () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const RegisterScreen()));
+  }
 
   Future<void> _login() async {
     final email = _email.text.trim();
@@ -205,12 +214,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       style: TextStyle(
                         color: _accentText, fontWeight: FontWeight.w500,
                       ),
-                      recognizer: TapGestureRecognizer()
-                        ..onTap = () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const RegisterScreen()),
-                          );
-                        },
+                      recognizer: _registerRecognizer,
                     ),
                   ],
                 )),
@@ -226,6 +230,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _registerRecognizer.dispose();
     super.dispose();
   }
 }

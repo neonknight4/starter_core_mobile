@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
 import '../services/api_service.dart';
+import '../services/api_errors.dart';
 
 class CompleteProfileScreen extends StatefulWidget {
   final VoidCallback onDone;
@@ -65,14 +66,8 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     try {
       await ApiService.instance.updateMyPassword(widget.tempPassword, _newPass.text);
       if (mounted) widget.onDone();
-    } on ApiException catch (e) {
-      setState(() { _error = e.message; _loading = false; });
-      return;
-    } on Exception {
-      setState(() {
-        _error   = 'Greška pri čuvanju. Pokušaj ponovo.';
-        _loading = false;
-      });
+    } catch (e) {
+      if (mounted) setState(() { _error = friendlyError(e); _loading = false; });
     }
   }
 
